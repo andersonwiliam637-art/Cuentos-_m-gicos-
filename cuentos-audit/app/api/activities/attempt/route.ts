@@ -30,12 +30,14 @@ export async function POST(request: Request) {
 
   try {
     const sql = getAdminSql();
-    const [key] = await sql`
+    const keyResult = await sql`
       select answer_key, explanation
       from public.educational_answer_keys
       where activity_id = ${activityId}::uuid
       limit 1
     `;
+    const keyRows = Array.isArray(keyResult) ? keyResult : keyResult.rows;
+    const key = keyRows[0] as { answer_key: string; explanation: string } | undefined;
     if (!key) return NextResponse.json({ error: 'Actividad no disponible para corregir' }, { status: 409 });
 
     const isCorrect = answer.trim().toLowerCase() === String(key.answer_key).trim().toLowerCase();
