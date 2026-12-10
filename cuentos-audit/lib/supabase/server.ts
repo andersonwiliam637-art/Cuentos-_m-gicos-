@@ -33,16 +33,19 @@ export async function createClient(): Promise<NeonSupabaseClient> {
   });
 
   const originalGetUser = client.auth.getUser.bind(client.auth);
-  client.auth.getUser = async (...args: Parameters<typeof client.auth.getUser>) => {
-    const result = await originalGetUser(...args);
-    if (!result.error && result.data.user) {
-      const { error } = await client.rpc('ensure_current_user_profile');
-      if (error) {
-        console.error('neon_profile_provision_failed', { code: error.code });
+  Object.defineProperty(client.auth, 'getUser', {
+    configurable: true,
+    value: async (...args: Parameters<typeof client.auth.getUser>) => {
+      const result = await originalGetUser(...args);
+      if (!result.error && result.data.user) {
+        const { error } = await client.rpc('ensure_current_user_profile');
+        if (error) {
+          console.error('neon_profile_provision_failed', { code: error.code });
+        }
       }
-    }
-    return result;
-  };
+      return result;
+    },
+  });
 
   return client;
 }
