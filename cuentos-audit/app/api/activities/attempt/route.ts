@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getAdminSql } from '@/lib/db/admin';
 import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
 
 const schema = z.object({
@@ -29,13 +29,16 @@ export async function POST(request: Request) {
   if (!activity) return NextResponse.json({ error: 'Actividad no encontrada' }, { status: 404 });
 
   try {
-    const admin = createAdminClient();
-    const { data: key, error: keyError } = await admin.from('educational_answer_keys')
-      .select('answer_key,explanation').eq('activity_id', activityId).single();
+    const sql = getAdminSql();
+    const [key] = await sql`
+      select answer_key, explanation
+      from public.educational_answer_keys
+      where activity_id = ${activityId}::uuid
+      limit 1
+    `;
+    if (!key) return NextResponse.json({ error: 'Actividad no disponible para corregir' }, { status: 409 });
 
-    if (keyError || !key) return NextResponse.json({ error: 'Actividad no disponible para corregir' }, { status: 409 });
-
-    const isCorrect = answer.trim().toLowerCase() === key.answer_key.trim().toLowerCase();
+    const isCorrect = answer.trim().toLowerCase() === String(key.answer_key).trim().toLowerCase();
     const feedback = isCorrect
       ? '¡Muy bien! Tu respuesta coincide con la solución.'
       : 'Buen intento. Revisa la explicación y vuelve a intentarlo.';
