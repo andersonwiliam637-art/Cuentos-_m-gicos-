@@ -69,14 +69,37 @@ export async function POST(request: Request) {
     const spaceId = process.env.HF_SPACE_ID || 'DoDChristopher/lfm3-1.7b-chat';
     const token = process.env.HF_TOKEN?.trim();
     const app = token
-      ? await Client.connect(spaceId, { token })
+      ? await Client.connect(spaceId, { token: token as `hf_${string}` })
       : await Client.connect(spaceId);
 
-    const prediction = await app.predict('/generate_story', [
-      parsed.data.age,
-      parsed.data.protagonistName,
-      parsed.data.interests.join(', '),
-      parsed.data.moralLesson,
+    const systemPrompt = [
+      'Eres un autor infantil profesional que escribe en español natural.',
+      'Crea historias originales, positivas, inclusivas y adecuadas a la edad indicada.',
+      'No incluyas violencia, sexualidad, terror intenso, autolesiones, discriminación ni instrucciones peligrosas.',
+      'No solicites datos personales ni presentes al niño como interlocutor privado de la IA.',
+      'Devuelve exclusivamente un objeto JSON válido, sin Markdown ni texto fuera del JSON.',
+      'Las claves exactas son title, story, learningObjective y comprehensionQuestion.',
+      'La narración debe tener entre 250 y 350 palabras, con inicio, desarrollo, desenlace y aprendizaje.',
+    ].join(' ');
+
+    const userPrompt = [
+      `Edad lectora: ${parsed.data.age} años.`,
+      `Protagonista ficticio: ${parsed.data.protagonistName}.`,
+      `Intereses: ${parsed.data.interests.join(', ')}.`,
+      `Aprendizaje: ${parsed.data.moralLesson}.`,
+      'Escribe un cuento infantil completo en español, con título y moraleja.',
+      'Devuelve exclusivamente JSON válido con las claves solicitadas.',
+    ].join('\\n');
+
+    const prediction = await app.predict('/chat', [
+      userPrompt,
+      [],
+      systemPrompt,
+      false,
+      0.25,
+      40,
+      1.1,
+      1600,
     ]);
 
     const data = prediction.data as unknown;
