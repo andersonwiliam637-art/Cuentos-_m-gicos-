@@ -43,12 +43,24 @@ export async function GET() {
     .limit(50);
 
   if (error) return NextResponse.json({ error: 'No se pudieron cargar las actividades' }, { status: 500 });
+  type ActivityRow = {
+    id: string;
+    activity_type: string;
+    age: number;
+    title: string;
+    instructions: string;
+    payload: Record<string, unknown> | null;
+    story_id: string | null;
+    character_id: string | null;
+    created_at: string;
+  };
+  const activityRows = (data ?? []) as ActivityRow[];
   return NextResponse.json({
-    activities: (data ?? []).map((activity) => ({
+    activities: activityRows.map((activity: ActivityRow) => ({
       ...activity,
       payload: {
-        question: (activity.payload as Record<string, unknown> | null)?.question,
-        options: (activity.payload as Record<string, unknown> | null)?.options ?? [],
+        question: activity.payload?.question,
+        options: activity.payload?.options ?? [],
       },
     })),
   });
