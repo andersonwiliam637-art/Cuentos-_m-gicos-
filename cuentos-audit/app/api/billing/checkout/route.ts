@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { getAdminSql } from '@/lib/db/admin';
+import { getAdminSql, getRows } from '@/lib/db/admin';
 
 const schema = z.object({ plan: z.enum(['basic', 'family_premium', 'plus_family']) }).strict();
 const API_BASE = 'https://app.recurrente.com/api';
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (!productId) return NextResponse.json({ error: 'Producto de suscripción no configurado en Recurrente' }, { status: 503 });
 
   const sql = getAdminSql();
-  const [order] = await sql`
+  const [order] = getRows<{ id: string }>(await sql`
     insert into public.payment_orders(
       user_id,provider,product_code,amount,currency,status,metadata
     )
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       ${JSON.stringify({ product_id: productId, plan: parsed.data.plan, amount_pending: true })}::jsonb
     )
     returning id
-  `;
+  `);
   if (!order?.id) {
     console.error('recurrente_order_create_failed');
     return NextResponse.json({ error: 'No se pudo iniciar el pago' }, { status: 500 });
