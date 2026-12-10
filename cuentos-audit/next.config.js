@@ -1,6 +1,15 @@
 /** @type {import('next').NextConfig} */
+const authBaseUrl = process.env.NEON_AUTH_BASE_URL;
+
 const nextConfig = {
   poweredByHeader: false,
+  async rewrites() {
+    if (!authBaseUrl) return [];
+    return [{
+      source: '/api/auth/:path*',
+      destination: `${authBaseUrl.replace(/\\/$/, '')}/:path*`
+    }];
+  },
   async headers() {
     return [{
       source: '/:path*',
@@ -14,4 +23,5 @@ const nextConfig = {
     }];
   }
 };
+
 module.exports = nextConfig;
