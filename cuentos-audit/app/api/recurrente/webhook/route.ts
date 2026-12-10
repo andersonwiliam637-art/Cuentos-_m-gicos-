@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { getAdminSql } from '@/lib/db/admin';
+import { getAdminSql, getRows } from '@/lib/db/admin';
 
 export const runtime = 'nodejs';
 
@@ -61,11 +61,11 @@ async function refreshPlanFromPaidOrders(
   sql: ReturnType<typeof getAdminSql>,
   userId: string,
 ) {
-  const orders = await sql`
+  const orders = getRows<Record<string, unknown>>(await sql`
     select product_code
     from public.payment_orders
     where user_id=${userId}::uuid and status='paid'
-  `;
+  `);
   const codes = orders.map((order) => normalizePaidPlan(String(order.product_code))).filter(Boolean);
   const plan: PaidPlanCode | 'free' = codes.includes('plus_family')
     ? 'plus_family'
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
   if (!event.id || !event.event_type || !svixId) return new NextResponse('Invalid event', { status: 400 });
 
   const sql = getAdminSql();
-  const inserted = await sql`
+  const inserted = getRows<Record<string, unknown>>(await sql`
     insert into public.payment_events(provider,external_event_id,event_type,payload)
     values (
       'recurrente',${svixId},${event.event_type},
@@ -117,14 +117,14 @@ export async function POST(request: Request) {
     )
     on conflict(provider,external_event_id) do nothing
     returning id
-  `;
+  `);
 
   if (!inserted.length) {
-    const [priorEvent] = await sql`
+    const [priorEvent] = getRows<Record<string, unknown>>(await sql`
       select processed_at from public.payment_events
       where provider='recurrente' and external_event_id=${svixId}
       limit 1
-    `;
+    `);
     if (!priorEvent) return new NextResponse('Could not inspect prior event', { status: 500 });
     if (priorEvent.processed_at) return NextResponse.json({ received: true, duplicate: true });
   }
@@ -133,12 +133,12 @@ export async function POST(request: Request) {
     const checkoutId = event.checkout?.id;
 
     if (event.event_type === 'intent.succeeded' && event.status === 'succeeded' && checkoutId) {
-      const [order] = await sql`
+      const [order] = getRows<Record<string, unknown>>(await sql`
         select id,user_id,product_code,status
         from public.payment_orders
         where provider='recurrente' and external_order_id=${checkoutId}
         limit 1
-      `;
+      `);
       if (order && order.status !== 'paid') {
         await sql`
           update public.payment_orders
@@ -159,11 +159,11 @@ export async function POST(request: Request) {
     }
 
     if (event.event_type === 'subscription.past_due' && event.subscription?.id) {
-      const [order] = await sql`
+      const [order] = getRows<Record<string, unknown>>(await sql`
         select id,metadata from public.payment_orders
         where provider='recurrente' and external_subscription_id=${event.subscription.id}
         limit 1
-      `;
+      `);
       if (order) {
         const metadata = order.metadata && typeof order.metadata === 'object' && !Array.isArray(order.metadata)
           ? order.metadata as Record<string, unknown> : {};
@@ -182,11 +182,11 @@ export async function POST(request: Request) {
     }
 
     if (['subscription.pause', 'subscription.cancel'].includes(event.event_type) && event.subscription?.id) {
-      const [order] = await sql`
+      const [order] = getRows<Record<string, unknown>>(await sql`
         select id,user_id from public.payment_orders
         where provider='recurrente' and external_subscription_id=${event.subscription.id}
         limit 1
-      `;
+      `);
       if (order) {
         await sql`
           update public.payment_orders set status='canceled',updated_at=now()
@@ -197,11 +197,11 @@ export async function POST(request: Request) {
     }
 
     if (['subscription.unpause', 'subscription.reactivate'].includes(event.event_type) && event.subscription?.id) {
-      const [order] = await sql`
+      const [order] = getRows<Record<string, unknown>>(await sql`
         select id,user_id,product_code from public.payment_orders
         where provider='recurrente' and external_subscription_id=${event.subscription.id}
         limit 1
-      `;
+      `);
       if (order) {
         await sql`
           update public.payment_orders set status='paid',updated_at=now()
@@ -213,12 +213,12 @@ export async function POST(request: Request) {
     }
 
     if (event.event_type === 'refund.create' && checkoutId) {
-      const [refundedOrder] = await sql`
+      const [refundedOrder] = getRows<Record<string, unknown>>(await sql`
         update public.payment_orders
         set status='refunded',updated_at=now()
         where provider='recurrente' and external_order_id=${checkoutId}
         returning user_id
-      `;
+      `);
       if (refundedOrder?.user_id) {
         await refreshPlanFromPaidOrders(sql, String(refundedOrder.user_id));
       }
