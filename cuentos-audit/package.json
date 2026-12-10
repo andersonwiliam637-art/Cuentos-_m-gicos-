@@ -2,9 +2,7 @@
   "name": "cuentos-magicos-ai-v2",
   "version": "1.0.0",
   "private": true,
-  "engines": {
-    "node": "26.x"
-  },
+  "engines": { "node": "26.x" },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -13,6 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1188.0",
+    "@aws-sdk/s3-request-presigner": "^3.1186.0",
     "@neon/neon-js": "^0.10.2",
     "@neondatabase/serverless": "^1.2.2",
     "next": "15.5.28",
