@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { validateLoginCaptcha } from './actions';
 import { TurnstileWidget } from '@/components/turnstile-widget';
@@ -9,7 +9,6 @@ import { TurnstileWidget } from '@/components/turnstile-widget';
 type LoginStep = 'email' | 'code';
 
 export default function LoginPage() {
-  const client = useMemo(() => createClient(), []);
   const [step, setStep] = useState<LoginStep>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -37,6 +36,7 @@ export default function LoginPage() {
         setTurnstileToken('');
         return;
       }
+      const client = createClient();
       const { error: authError } = await client.auth.signInWithOtp({ email });
       if (authError) {
         console.error('neon_login_otp_send_failed', { message: authError.message });
@@ -62,6 +62,7 @@ export default function LoginPage() {
     setMessage('');
     setError(false);
     try {
+      const client = createClient();
       const { error: authError } = await client.auth.verifyOtp({
         email,
         token: code.trim(),
