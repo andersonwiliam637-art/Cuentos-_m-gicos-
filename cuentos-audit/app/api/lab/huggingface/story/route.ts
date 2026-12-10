@@ -72,34 +72,11 @@ export async function POST(request: Request) {
       ? await Client.connect(spaceId, { token })
       : await Client.connect(spaceId);
 
-    const systemPrompt = [
-      'Eres un autor de cuentos infantiles profesional que escribe en español natural.',
-      'El contenido debe ser positivo, amable, inclusivo y apropiado para la edad indicada.',
-      'No incluyas violencia, sexualidad, terror, autolesiones, discriminación ni instrucciones peligrosas.',
-      'No pidas datos personales ni conviertas al niño en interlocutor privado del modelo.',
-      'Devuelve exclusivamente un único objeto JSON válido, sin Markdown ni comentarios.',
-      'Las claves exactas son title, story, learningObjective y comprehensionQuestion.',
-      'La narración debe tener entre 250 y 350 palabras, con inicio, desarrollo, desenlace y aprendizaje.',
-    ].join(' ');
-
-    const userPrompt = [
-      `Edad lectora: ${parsed.data.age} años.`,
-      `Protagonista ficticio: ${parsed.data.protagonistName}.`,
-      `Intereses: ${parsed.data.interests.join(', ') || 'aventuras y naturaleza'}.`,
-      `Aprendizaje: ${parsed.data.moralLesson}.`,
-      'Escribe un cuento original con título, narración completa, objetivo educativo y pregunta de comprensión.',
-      'Respeta estrictamente el formato JSON solicitado por el sistema.',
-    ].join('\n');
-
-    const prediction = await app.predict('/chat', [
-      userPrompt,
-      [],
-      systemPrompt,
-      false,
-      0.25,
-      40,
-      1.1,
-      1400,
+    const prediction = await app.predict('/generate_story', [
+      parsed.data.age,
+      parsed.data.protagonistName,
+      parsed.data.interests.join(', '),
+      parsed.data.moralLesson,
     ]);
 
     const data = prediction.data as unknown;
