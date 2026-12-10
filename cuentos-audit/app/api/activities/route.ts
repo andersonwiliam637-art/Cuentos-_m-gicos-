@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import OpenAI from 'openai';
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getAdminSql } from '@/lib/db/admin';
 import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
 import { moderateChildInput, moderateChildOutput, moderateWithOpenAI } from '@/lib/safety/content';
 import { recordSafetyEvent } from '@/lib/safety/events';
@@ -157,17 +157,14 @@ export async function POST(request: Request) {
 
     if (activityError || !activity) throw activityError ?? new Error('ACTIVITY_INSERT_FAILED');
 
-    const admin = createAdminClient();
-    const { error: keyError } = await admin.from('educational_answer_keys').insert({
-      activity_id: activity.id,
-      answer_key: generated.answerKey,
-      explanation: generated.explanation,
-    });
-
-    if (keyError) {
-      const { error: rollbackError } = await admin.from('educational_activities').delete()
-        .eq('id', activity.id).eq('user_id', auth.user.id);
-      if (rollbackError) console.error('activity_creation_rollback_failed', { code: rollbackError.code });
+    const sql = getAdminSql();
+    try {
+      await sql`
+        insert into public.educational_answer_keys(activity_id,answer_key,explanation)
+        values (${activity.id}::uuid,${generated.answerKey},${generated.explanation})
+      `;
+    } catch (keyError) {
+      await sql`delete from public.educational_activities where id = ${activity.id}::uuid and user_id = ${auth.user.id}::uuid`;
       throw keyError;
     }
 
