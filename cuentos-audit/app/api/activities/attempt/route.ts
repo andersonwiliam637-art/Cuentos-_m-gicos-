@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { getAdminSql } from '@/lib/db/admin';
+import { getAdminSql, getRows } from '@/lib/db/admin';
 import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
 
 const schema = z.object({
@@ -30,14 +30,12 @@ export async function POST(request: Request) {
 
   try {
     const sql = getAdminSql();
-    const keyResult = await sql`
+    const [key] = getRows<{ answer_key: string; explanation: string }>(await sql`
       select answer_key, explanation
       from public.educational_answer_keys
       where activity_id = ${activityId}::uuid
       limit 1
-    `;
-    const keyRows = Array.isArray(keyResult) ? keyResult : keyResult.rows;
-    const key = keyRows[0] as { answer_key: string; explanation: string } | undefined;
+    `);
     if (!key) return NextResponse.json({ error: 'Actividad no disponible para corregir' }, { status: 409 });
 
     const isCorrect = answer.trim().toLowerCase() === String(key.answer_key).trim().toLowerCase();
