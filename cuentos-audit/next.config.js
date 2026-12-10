@@ -5,9 +5,12 @@ const nextConfig = {
   poweredByHeader: false,
   async rewrites() {
     if (!authBaseUrl) return [];
+    const normalizedAuthBaseUrl = authBaseUrl.endsWith('/')
+      ? authBaseUrl.slice(0, -1)
+      : authBaseUrl;
     return [{
       source: '/api/auth/:path*',
-      destination: `${authBaseUrl.replace(/\\/$/, '')}/:path*`
+      destination: `${normalizedAuthBaseUrl}/:path*`
     }];
   },
   async headers() {
