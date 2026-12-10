@@ -5,6 +5,7 @@ import { generateIllustration, generateIllustrationPrompt } from '@/lib/ai/illus
 import { moderateChildInput, moderateWithOpenAI } from '@/lib/safety/content';
 import { recordSafetyEvent } from '@/lib/safety/events';
 import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
+import { uploadStoryArt } from '@/lib/storage/story-art';
 
 const requestSchema = z.object({
   scene: z.string().trim().min(1).max(700),
@@ -102,9 +103,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     try {
       const image = await generateIllustration(prompt);
       const path = `${authData.user.id}/${storyId}/${illustrationId}.png`;
-      const { error: uploadError } = await supabase.storage.from('story-art')
-        .upload(path, image, { contentType: 'image/png', upsert: true });
-      if (uploadError) throw uploadError;
+      await uploadStoryArt(path, image);
 
       const { data: updated, error: updateError } = await supabase.from('illustrations')
         .update({ image_url: path, generation_status: 'completed' })
