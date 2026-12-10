@@ -1,9 +1,48 @@
-import { createServerClient } from '@supabase/ssr';
+import { createClient as createNeonClient } from '@neon/neon-js/supabase';
 import { cookies } from 'next/headers';
 
-export async function createClient() {
+export type NeonSupabaseClient = ReturnType<typeof createNeonClient>;
+
+function requiredEnv(name: string, value: string | undefined): string {
+  if (!value) throw new Error(`MISSING_ENV:${name}`);
+  return value;
+}
+
+/**
+ * Server-side Supabase-compatible adapter backed by Neon Auth + Neon Data API.
+ * The Neon Auth cookie is forwarded explicitly so API routes can validate the
+ * current browser session without exposing database credentials.
+ */
+export async function createClient(): Promise<NeonSupabaseClient> {
   const cookieStore = await cookies();
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    cookies: { getAll() { return cookieStore.getAll(); }, setAll(cookiesToSet) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)); } catch {} } }
+  const cookieHeader = cookieStore
+    .getAll()
+    .map(({ name, value }) => `${name}=${value}`)
+    .join('; ');
+
+  const client = createNeonClient({
+    auth: {
+      url: requiredEnv('NEON_AUTH_BASE_URL', process.env.NEON_AUTH_BASE_URL),
+      fetchOptions: {
+        headers: cookieHeader ? { Cookie: cookieHeader } : {},
+      },
+    },
+    dataApi: {
+      url: requiredEnv('NEON_DATA_API_URL', process.env.NEON_DATA_API_URL),
+    },
   });
+
+  const originalGetUser = client.auth.getUser.bind(client.auth);
+  client.auth.getUser = async (...args: Parameters<typeof client.auth.getUser>) => {
+    const result = await originalGetUser(...args);
+    if (!result.error && result.data.user) {
+      const { error } = await client.rpc('ensure_current_user_profile');
+      if (error) {
+        console.error('neon_profile_provision_failed', { code: error.code });
+      }
+    }
+    return result;
+  };
+
+  return client;
 }
