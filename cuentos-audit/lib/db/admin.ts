@@ -10,3 +10,18 @@ export function getAdminSql(): NeonSql {
   cachedSql ??= neon(connectionString);
   return cachedSql;
 }
+
+/**
+ * Normalize the default Neon SQL result and fullResults result into row arrays.
+ * Keep raw privileged SQL access server-only; this helper does not expose it.
+ */
+export function getRows<T extends Record<string, unknown>>(result: unknown): T[] {
+  if (Array.isArray(result)) return result as T[];
+
+  if (result && typeof result === 'object' && 'rows' in result) {
+    const rows = (result as { rows?: unknown }).rows;
+    if (Array.isArray(rows)) return rows as T[];
+  }
+
+  return [];
+}
