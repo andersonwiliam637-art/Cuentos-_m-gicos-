@@ -1,8 +1,8 @@
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/backend/server';
 
 export async function requireUser() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
+  const db = await createClient();
+  const { data, error } = await db.auth.getUser();
   if (error || !data.user) throw new Error('UNAUTHENTICATED');
   return data.user;
 }

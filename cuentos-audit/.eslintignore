@@ -1,0 +1,4 @@
+.next/**
+node_modules/**
+infra/aws/**
+next-env.d.ts
