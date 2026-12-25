@@ -258,6 +258,7 @@ export class CuentosMagicosStack extends cdk.Stack {
     }));
 
     const executionRole = new iam.Role(this, 'TaskExecutionRole', {
+      roleName: 'CuentosMagicos-' + props.stage + '-TaskExecutionRole',
       assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'),
       managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AmazonECSTaskExecutionRolePolicy')],
     });
@@ -267,6 +268,22 @@ export class CuentosMagicosStack extends cdk.Stack {
     recurrenteSecret.grantRead(executionRole);
     turnstileSecret.grantRead(executionRole);
     key.grantDecrypt(executionRole);
+
+    const masterDatabaseSecret = database.secret;
+    if (!masterDatabaseSecret) {
+      throw new Error('RDS master database secret was not generated.');
+    }
+    // The migration task execution role can inject the master credential into the
+    // short-lived migration container. The web task role never receives it.
+    masterDatabaseSecret.grantRead(executionRole);
+
+    const migrationTaskRole = new iam.Role(this, 'DatabaseMigrationTaskRole', {
+      roleName: 'CuentosMagicos-' + props.stage + '-DatabaseMigrationTaskRole',
+      assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'),
+      description: 'Short-lived migration task. Reads the RDS master secret through ECS injection and writes only the two runtime DB secrets.',
+    });
+    databaseSecret.grantReadWrite(migrationTaskRole);
+    serviceDatabaseSecret.grantReadWrite(migrationTaskRole);
 
     const appDirectory = path.resolve(__dirname, '../../..');
     const image = ecs.ContainerImage.fromAsset(appDirectory, {
@@ -327,6 +344,33 @@ export class CuentosMagicosStack extends cdk.Stack {
       stopTimeout: cdk.Duration.seconds(30),
     });
     container.addPortMappings({ containerPort: 3000, protocol: ecs.Protocol.TCP });
+
+    const migrationTaskDefinition = new ecs.FargateTaskDefinition(this, 'DatabaseMigrationTaskDefinition', {
+      family: 'cuentos-magicos-' + props.stage + '-migration',
+      cpu: 512,
+      memoryLimitMiB: 1024,
+      taskRole: migrationTaskRole,
+      executionRole,
+    });
+    migrationTaskDefinition.addContainer('DatabaseMigration', {
+      image,
+      containerName: 'cuentos-magicos-migration',
+      command: ['node', 'scripts/migrate-rds.mjs'],
+      logging: ecs.LogDrivers.awsLogs({ logGroup, streamPrefix: 'migration' }),
+      environment: {
+        AWS_REGION: this.region,
+        RDS_MASTER_DATABASE: 'cuentos_magicos',
+        APPLICATION_DATABASE_SECRET_ARN: databaseSecret.secretArn,
+        SERVICE_DATABASE_SECRET_ARN: serviceDatabaseSecret.secretArn,
+      },
+      secrets: {
+        RDS_MASTER_USERNAME: ecs.Secret.fromSecretsManager(masterDatabaseSecret, 'username'),
+        RDS_MASTER_PASSWORD: ecs.Secret.fromSecretsManager(masterDatabaseSecret, 'password'),
+        RDS_MASTER_HOST: ecs.Secret.fromSecretsManager(masterDatabaseSecret, 'host'),
+        RDS_MASTER_PORT: ecs.Secret.fromSecretsManager(masterDatabaseSecret, 'port'),
+        RDS_MASTER_DATABASE: ecs.Secret.fromSecretsManager(masterDatabaseSecret, 'dbname'),
+      },
+    });
 
     const service = new ecs.FargateService(this, 'WebService', {
       cluster,
@@ -484,6 +528,12 @@ export class CuentosMagicosStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'StoryArtBucketNameOutput', { value: storyArtBucket.bucketName });
     new cdk.CfnOutput(this, 'GenerationQueueUrl', { value: generationQueue.queueUrl });
     new cdk.CfnOutput(this, 'ApplicationTaskRoleArn', { value: taskRole.roleArn });
+    new cdk.CfnOutput(this, 'MigrationTaskDefinitionArn', { value: migrationTaskDefinition.taskDefinitionArn });
+    new cdk.CfnOutput(this, 'MigrationClusterName', { value: cluster.clusterName });
+    new cdk.CfnOutput(this, 'MigrationSecurityGroupId', { value: applicationSecurityGroup.securityGroupId });
+    new cdk.CfnOutput(this, 'MigrationSubnetIds', {
+      value: vpc.selectSubnets({ subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }).subnetIds.join(','),
+    });
 
     cdk.Tags.of(this).add('Application', 'CuentosMagicos');
     cdk.Tags.of(this).add('Stage', props.stage);
