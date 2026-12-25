@@ -205,7 +205,7 @@ export class CuentosMagicosStack extends cdk.Stack {
         HF_TEXT_PROVIDER: cdk.SecretValue.unsafePlainText('REPLACE_WITH_APPROVED_TEXT_PROVIDER'),
         HF_IMAGE_MODEL: cdk.SecretValue.unsafePlainText('REPLACE_WITH_APPROVED_IMAGE_MODEL'),
         HF_IMAGE_PROVIDER: cdk.SecretValue.unsafePlainText('REPLACE_WITH_APPROVED_IMAGE_PROVIDER'),
-        HF_MODERATION_ENDPOINT_URL: cdk.SecretValue.unsafePlainText('REPLACE_WITH_APPROVED_MODERATION_ENDPOINT'),
+        HF_MODERATION_MODEL: cdk.SecretValue.unsafePlainText('Horizon-Labs/content-safety-guard-small'),
       },
     });
     const recurrenteSecret = new secretsmanager.Secret(this, 'RecurrenteSecret', {
@@ -308,7 +308,7 @@ export class CuentosMagicosStack extends cdk.Stack {
         HF_TEXT_PROVIDER: ecs.Secret.fromSecretsManager(aiSecret, 'HF_TEXT_PROVIDER'),
         HF_IMAGE_MODEL: ecs.Secret.fromSecretsManager(aiSecret, 'HF_IMAGE_MODEL'),
         HF_IMAGE_PROVIDER: ecs.Secret.fromSecretsManager(aiSecret, 'HF_IMAGE_PROVIDER'),
-        HF_MODERATION_ENDPOINT_URL: ecs.Secret.fromSecretsManager(aiSecret, 'HF_MODERATION_ENDPOINT_URL'),
+        HF_MODERATION_MODEL: ecs.Secret.fromSecretsManager(aiSecret, 'HF_MODERATION_MODEL'),
         RECURRENTE_SECRET_KEY: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_SECRET_KEY'),
         RECURRENTE_WEBHOOK_SECRET: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_WEBHOOK_SECRET'),
         RECURRENTE_BASIC_PRODUCT_ID: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_BASIC_PRODUCT_ID'),
