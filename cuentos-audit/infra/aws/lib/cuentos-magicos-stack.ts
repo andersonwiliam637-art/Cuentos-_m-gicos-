@@ -196,18 +196,13 @@ export class CuentosMagicosStack extends cdk.Stack {
       description: 'DATABASE_SERVICE_URL for the isolated server-only cm_service login.',
       secretObjectValue: { DATABASE_SERVICE_URL: cdk.SecretValue.unsafePlainText('REPLACE_BEFORE_FIRST_DEPLOY') },
     });
-    const aiSecret = new secretsmanager.Secret(this, 'HuggingFaceSecret', {
-      secretName: prefix + '/huggingface',
-      description: 'Hugging Face credentials, explicit providers and model configuration.',
-      secretObjectValue: {
-        HF_TOKEN: cdk.SecretValue.unsafePlainText('REPLACE_BEFORE_FIRST_DEPLOY'),
-        HF_TEXT_MODEL: cdk.SecretValue.unsafePlainText('deepseek-ai/DeepSeek-V4.1-Flash'),
-        HF_TEXT_PROVIDER: cdk.SecretValue.unsafePlainText('deepinfra'),
-        HF_IMAGE_MODEL: cdk.SecretValue.unsafePlainText('black-forest-labs/FLUX.1-schnell'),
-        HF_IMAGE_PROVIDER: cdk.SecretValue.unsafePlainText('fal-ai'),
-        HF_MODERATION_MODEL: cdk.SecretValue.unsafePlainText('Horizon-Labs/content-safety-guard-small'),
-      },
-    });
+    // Reuse the owner-created Hugging Face secret instead of creating a stage-scoped
+    // placeholder secret that would shadow the real HF_TOKEN.
+    const aiSecret = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      'HuggingFaceSecret',
+      'cuentos-magicos/huggingface',
+    );
     const recurrenteSecret = new secretsmanager.Secret(this, 'RecurrenteSecret', {
       secretName: prefix + '/recurrente',
       description: 'Recurrente API credentials, webhook secret and approved product IDs.',
@@ -301,6 +296,11 @@ export class CuentosMagicosStack extends cdk.Stack {
         HOSTNAME: '0.0.0.0',
         NEXT_TELEMETRY_DISABLED: '1',
         AWS_REGION: this.region,
+        HF_TEXT_MODEL: 'deepseek-ai/DeepSeek-V4.1-Flash',
+        HF_TEXT_PROVIDER: 'deepinfra',
+        HF_IMAGE_MODEL: 'black-forest-labs/FLUX.1-schnell',
+        HF_IMAGE_PROVIDER: 'fal-ai',
+        HF_MODERATION_MODEL: 'Horizon-Labs/content-safety-guard-small',
         COGNITO_USER_POOL_ID: userPool.ref,
         COGNITO_CLIENT_ID: userPoolClient.ref,
         STORY_ART_BUCKET: storyArtBucket.bucketName,
@@ -314,11 +314,6 @@ export class CuentosMagicosStack extends cdk.Stack {
         DATABASE_URL: ecs.Secret.fromSecretsManager(databaseSecret, 'DATABASE_URL'),
         DATABASE_SERVICE_URL: ecs.Secret.fromSecretsManager(serviceDatabaseSecret, 'DATABASE_SERVICE_URL'),
         HF_TOKEN: ecs.Secret.fromSecretsManager(aiSecret, 'HF_TOKEN'),
-        HF_TEXT_MODEL: ecs.Secret.fromSecretsManager(aiSecret, 'HF_TEXT_MODEL'),
-        HF_TEXT_PROVIDER: ecs.Secret.fromSecretsManager(aiSecret, 'HF_TEXT_PROVIDER'),
-        HF_IMAGE_MODEL: ecs.Secret.fromSecretsManager(aiSecret, 'HF_IMAGE_MODEL'),
-        HF_IMAGE_PROVIDER: ecs.Secret.fromSecretsManager(aiSecret, 'HF_IMAGE_PROVIDER'),
-        HF_MODERATION_MODEL: ecs.Secret.fromSecretsManager(aiSecret, 'HF_MODERATION_MODEL'),
         RECURRENTE_SECRET_KEY: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_SECRET_KEY'),
         RECURRENTE_WEBHOOK_SECRET: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_WEBHOOK_SECRET'),
         RECURRENTE_BASIC_PRODUCT_ID: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_BASIC_PRODUCT_ID'),

@@ -23,7 +23,7 @@ Detalle de decisiones en docs/architecture/adr-001-aws-runtime.md.
 
 ## Requisitos
 
-- Node.js 26.x.
+- Node.js 24.x (la misma versión declarada en package.json, Dockerfile y CI).
 - Docker para validar la imagen.
 - AWS CDK 2 y una cuenta AWS con un rol de despliegue dedicado. No usar credenciales root.
 - Una cuenta Hugging Face con token de inferencia autorizado y créditos/proveedor disponibles.
@@ -55,7 +55,7 @@ Consultar docs/migration/data-migration-runbook.md. No hay migración ejecutada.
 
 ## IA y privacidad infantil
 
-La capa de IA usa lib/ai/huggingface.ts. Se requieren HF_TOKEN, modelo/proveedor explícitos para texto e imagen y un HF_MODERATION_ENDPOINT_URL dedicado. El endpoint de moderación falla cerrado: sin endpoint válido o con respuesta ambigua no se libera contenido.
+La capa de IA usa lib/ai/huggingface.ts. Se requieren HF_TOKEN, modelo/proveedor explícitos para texto e imagen y HF_MODERATION_MODEL dedicado. El adaptador exige una respuesta válida del clasificador y falla cerrado si no está configurado o la respuesta es ambigua.
 
 No enviar nombres reales, correos, teléfonos ni identificadores de niños a modelos. La generación de cuentos usa un alias genérico y reinserta el nombre elegido localmente. Hugging Face Inference Providers puede enrutar a proveedores externos; que la aplicación se aloje en AWS no significa que la inferencia ocurra dentro de AWS. Antes de producción se debe verificar subprocesador, región, retención y condiciones contractuales. Si se exige procesamiento únicamente en AWS, evaluar pesos autoalojados en SageMaker o infraestructura GPU dedicada.
 
@@ -63,7 +63,7 @@ La moderación basada en patrones es una defensa complementaria, no una garantí
 
 ## AWS CDK
 
-La infraestructura está en infra/aws/. No se despliega por ejecutar los tests.
+La infraestructura está en infra/aws/. No se despliega por ejecutar los tests. ECS reutiliza el secreto existente `cuentos-magicos/huggingface`; el valor `HF_TOKEN` se inyecta como secreto y los nombres de modelos/proveedores se configuran como variables no sensibles.
 
     cd infra/aws
     npm install
