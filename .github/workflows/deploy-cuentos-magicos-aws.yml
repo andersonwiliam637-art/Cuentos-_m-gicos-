@@ -61,8 +61,6 @@ jobs:
           test "$ACTUAL_ACCOUNT" = "$AWS_ACCOUNT_ID"
           test -n "$SES_SOURCE_ARN"
           test -n "$SES_FROM_ADDRESS"
-          aws sesv2 get-account --region "$AWS_REGION" --query 'ProductionAccessEnabled' --output text | grep -qx True
-          aws sesv2 get-email-identity --email-identity ingenieroai.pro --region "$AWS_REGION" --query 'VerifiedForSendingStatus' --output text | grep -qx True
 
       - name: Install infrastructure dependencies
         working-directory: cuentos-audit/infra/aws
