@@ -359,7 +359,6 @@ export class CuentosMagicosStack extends cdk.Stack {
       logging: ecs.LogDrivers.awsLogs({ logGroup, streamPrefix: 'migration' }),
       environment: {
         AWS_REGION: this.region,
-        RDS_MASTER_DATABASE: 'cuentos_magicos',
         APPLICATION_DATABASE_SECRET_ARN: databaseSecret.secretArn,
         SERVICE_DATABASE_SECRET_ARN: serviceDatabaseSecret.secretArn,
       },
