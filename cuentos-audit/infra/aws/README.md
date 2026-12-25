@@ -10,7 +10,7 @@ This is an infrastructure definition, not a deployment. It creates a VPC, privat
 - Set the database secret DATABASE_URL to an application database role, never the RDS master user. Apply migrations 000_roles.sql, 001_application_schema.sql, 002_payment_intents_and_entitlements.sql and 003_guardian_consent_audit.sql separately before starting the app service.
 - Add an ACM certificate and HTTPS listener, route the final domain through Route 53, and redirect HTTP to HTTPS before real production traffic.
 - Staging and production both require a verified Amazon SES identity in `us-east-1` (`sesSourceArn` and `sesFromAddress` CDK context values). Cognito email OTP requires SES with the Essentials feature plan or higher. SES sandbox permits sending only to verified recipients; request SES production access before sending to general customer inboxes.
-- Set Hugging Face text/image model and provider explicitly. Do not use provider auto in production.
+- Set Hugging Face text/image model and provider explicitly. The safety-classifier model is pinned to Horizon-Labs/content-safety-guard-small via hf-inference. This classifier is one screening layer only; it is not a standalone child-safety guarantee. Do not enable unrestricted child-facing generation without additional policy review, monitoring and a human escalation path. Do not use provider auto in production.
 - The generation queue is provisioned now; a separately deployed worker and queue consumer are a launch prerequisite before enabling asynchronous generation.
 
 ## Commands
