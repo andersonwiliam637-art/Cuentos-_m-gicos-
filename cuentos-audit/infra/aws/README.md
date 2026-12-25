@@ -6,7 +6,7 @@ This is an infrastructure definition, not a deployment. It creates a VPC, privat
 
 - Do not deploy with AWS root credentials. Configure a dedicated deployment role with reviewed least-privilege permissions and assume it from the CI/CD principal.
 - Review the monthly estimate for NAT Gateways, ALB, RDS, Fargate, WAF, KMS, Secrets Manager, SQS and logging. Production defaults use Multi-AZ RDS, two NAT Gateways and two web tasks.
-- Configure the Recurrente and Hugging Face secret values. The initial values are explicit placeholders.
+- The existing `cuentos-magicos/huggingface` secret is imported by name; its `HF_TOKEN` field is injected into ECS as a secret. Do not create a second stage-scoped Hugging Face secret. Recurrente, database runtime credentials and Turnstile still require approved non-placeholder values before the app is ready.
 - Set the database secret DATABASE_URL to an application database role, never the RDS master user. Apply migrations 000_roles.sql, 001_application_schema.sql, 002_payment_intents_and_entitlements.sql and 003_guardian_consent_audit.sql separately before starting the app service.
 - Add an ACM certificate and HTTPS listener, route the final domain through Route 53, and redirect HTTP to HTTPS before real production traffic.
 - Staging and production both require a verified Amazon SES identity in `us-east-1` (`sesSourceArn` and `sesFromAddress` CDK context values). Cognito email OTP requires SES with the Essentials feature plan or higher. SES sandbox permits sending only to verified recipients; request SES production access before sending to general customer inboxes.
