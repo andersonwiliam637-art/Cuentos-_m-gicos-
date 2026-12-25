@@ -18,7 +18,15 @@ export async function GET() {
     'HF_MODERATION_MODEL',
     'STORY_ART_BUCKET',
   ];
-  const missing = required.filter((key) => !process.env[key]);
+  const placeholder = (value: string | undefined) =>
+    !value?.trim() || /^(?:REPLACE_|ci-placeholder$|https:\/\/example\.invalid)/i.test(value.trim());
+
+  const missing = required.filter((key) => placeholder(process.env[key]));
+  if (process.env.TURNSTILE_ENFORCED === 'true') {
+    for (const key of ['TURNSTILE_SECRET_KEY', 'TURNSTILE_SITE_KEY']) {
+      if (placeholder(process.env[key])) missing.push(key);
+    }
+  }
   if (missing.length) {
     return NextResponse.json({ status: 'degraded', missing }, { status: 503 });
   }
