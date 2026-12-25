@@ -52,6 +52,13 @@ jobs:
           cache-dependency-path: cuentos-audit/package-lock.json
       - name: Install dependencies
         run: npm ci --include=dev --no-audit --no-fund
+      - name: Validate database migration runner
+        run: |
+          node --check scripts/migrate-rds.mjs
+          test -f rds/migrations/000_roles.sql
+          test -f rds/migrations/001_application_schema.sql
+          test -f rds/migrations/002_payment_intents_and_entitlements.sql
+          test -f rds/migrations/003_guardian_consent_audit.sql
       - name: TypeScript check
         run: npm run typecheck
       - name: Lint
