@@ -29,10 +29,10 @@ jobs:
       COGNITO_CLIENT_ID: 12345678901234567890123456
       STORY_ART_BUCKET: cuentos-magicos-ci
       HF_TOKEN: ci-placeholder
-      HF_TEXT_MODEL: ci-placeholder
-      HF_TEXT_PROVIDER: ci-placeholder
-      HF_IMAGE_MODEL: ci-placeholder
-      HF_IMAGE_PROVIDER: ci-placeholder
+      HF_TEXT_MODEL: deepseek-ai/DeepSeek-V4.1-Flash
+      HF_TEXT_PROVIDER: deepinfra
+      HF_IMAGE_MODEL: black-forest-labs/FLUX.1-schnell
+      HF_IMAGE_PROVIDER: fal-ai
       HF_MODERATION_MODEL: Horizon-Labs/content-safety-guard-small
       TURNSTILE_ENFORCED: "false"
       AUTH_COOKIE_SECURE: "false"
