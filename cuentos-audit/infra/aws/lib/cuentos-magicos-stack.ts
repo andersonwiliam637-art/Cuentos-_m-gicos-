@@ -201,10 +201,10 @@ export class CuentosMagicosStack extends cdk.Stack {
       description: 'Hugging Face credentials, explicit providers and model configuration.',
       secretObjectValue: {
         HF_TOKEN: cdk.SecretValue.unsafePlainText('REPLACE_BEFORE_FIRST_DEPLOY'),
-        HF_TEXT_MODEL: cdk.SecretValue.unsafePlainText('REPLACE_WITH_APPROVED_TEXT_MODEL'),
-        HF_TEXT_PROVIDER: cdk.SecretValue.unsafePlainText('REPLACE_WITH_APPROVED_TEXT_PROVIDER'),
-        HF_IMAGE_MODEL: cdk.SecretValue.unsafePlainText('REPLACE_WITH_APPROVED_IMAGE_MODEL'),
-        HF_IMAGE_PROVIDER: cdk.SecretValue.unsafePlainText('REPLACE_WITH_APPROVED_IMAGE_PROVIDER'),
+        HF_TEXT_MODEL: cdk.SecretValue.unsafePlainText('deepseek-ai/DeepSeek-V4.1-Flash'),
+        HF_TEXT_PROVIDER: cdk.SecretValue.unsafePlainText('deepinfra'),
+        HF_IMAGE_MODEL: cdk.SecretValue.unsafePlainText('black-forest-labs/FLUX.1-schnell'),
+        HF_IMAGE_PROVIDER: cdk.SecretValue.unsafePlainText('fal-ai'),
         HF_MODERATION_MODEL: cdk.SecretValue.unsafePlainText('Horizon-Labs/content-safety-guard-small'),
       },
     });
