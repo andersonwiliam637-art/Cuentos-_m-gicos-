@@ -9,7 +9,6 @@ on:
         type: choice
         options:
           - staging
-          - production
         default: staging
 
 permissions:
@@ -32,10 +31,10 @@ jobs:
       AWS_REGION: us-east-1
       AWS_ACCOUNT_ID: '358122645390'
       STAGE: ${{ inputs.stage }}
-      SES_SOURCE_ARN: ${{ vars.CM_SES_SOURCE_ARN }}
-      SES_FROM_ADDRESS: ${{ vars.CM_SES_FROM_ADDRESS }}
-      CERTIFICATE_ARN: ${{ vars.CM_ACM_CERTIFICATE_ARN }}
-      APP_URL: ${{ vars.CM_APP_URL }}
+      SES_SOURCE_ARN: arn:aws:ses:us-east-1:358122645390:identity/ingenieroai.pro
+      SES_FROM_ADDRESS: no-reply@ingenieroai.pro
+      CERTIFICATE_ARN: ''
+      APP_URL: ''
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -62,10 +61,8 @@ jobs:
           test "$ACTUAL_ACCOUNT" = "$AWS_ACCOUNT_ID"
           test -n "$SES_SOURCE_ARN"
           test -n "$SES_FROM_ADDRESS"
-          if [ "$STAGE" = "production" ]; then
-            test -n "$CERTIFICATE_ARN"
-            case "$APP_URL" in https://*) ;; *) echo "Production APP_URL must use HTTPS"; exit 1 ;; esac
-          fi
+          aws sesv2 get-account --region "$AWS_REGION" --query 'ProductionAccessEnabled' --output text | grep -qx True
+          aws sesv2 get-email-identity --email-identity ingenieroai.pro --region "$AWS_REGION" --query 'VerifiedForSendingStatus' --output text | grep -qx True
 
       - name: Install infrastructure dependencies
         working-directory: cuentos-audit/infra/aws
@@ -97,3 +94,68 @@ jobs:
             --role-arn "arn:aws:iam::${AWS_ACCOUNT_ID}:role/cdk-hnb659fds-cfn-exec-role-${AWS_ACCOUNT_ID}-${AWS_REGION}" \
             --require-approval never \
             "${ARGS[@]}"
+
+      - name: Run the isolated PostgreSQL migration task
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUTS="$(aws cloudformation describe-stacks --stack-name "CuentosMagicos-${STAGE}" --query 'Stacks[0].Outputs' --output json)"
+          value() { jq -r --arg key "$1" '.[] | select(.OutputKey == $key) | .OutputValue' <<< "$OUTPUTS"; }
+          CLUSTER="$(value MigrationClusterName)"
+          TASK_DEFINITION="$(value MigrationTaskDefinitionArn)"
+          SECURITY_GROUP="$(value MigrationSecurityGroupId)"
+          SUBNETS="$(value MigrationSubnetIds)"
+          test -n "$CLUSTER" && test "$CLUSTER" != "null"
+          test -n "$TASK_DEFINITION" && test "$TASK_DEFINITION" != "null"
+          test -n "$SECURITY_GROUP" && test "$SECURITY_GROUP" != "null"
+          test -n "$SUBNETS" && test "$SUBNETS" != "null"
+          TASK_ARN="$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$TASK_DEFINITION" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SECURITY_GROUP],assignPublicIp=DISABLED}" \
+            --query 'tasks[0].taskArn' --output text)"
+          if [ -z "$TASK_ARN" ] || [ "$TASK_ARN" = "None" ]; then
+            aws ecs list-tasks --cluster "$CLUSTER" --desired-status STOPPED --output json
+            echo "Migration task could not be started."
+            exit 1
+          fi
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK_ARN"
+          TASK="$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" --output json)"
+          EXIT_CODE="$(jq -r '.tasks[0].containers[0].exitCode // 255' <<< "$TASK")"
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            jq '{lastStatus:.tasks[0].lastStatus,stopCode:.tasks[0].stopCode,stoppedReason:.tasks[0].stoppedReason,containers:[.tasks[0].containers[]|{name,lastStatus,exitCode,reason}]}' <<< "$TASK"
+            echo "Database migrations failed. Web rollout is not being refreshed."
+            exit 1
+          fi
+
+      - name: Refresh the web service with the new database secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          aws ecs update-service \
+            --cluster "cuentos-magicos-${STAGE}" \
+            --service "cuentos-magicos-web-${STAGE}" \
+            --force-new-deployment >/dev/null
+          aws ecs wait services-stable \
+            --cluster "cuentos-magicos-${STAGE}" \
+            --services "cuentos-magicos-web-${STAGE}"
+
+      - name: Verify staging HTTP routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUTS="$(aws cloudformation describe-stacks --stack-name "CuentosMagicos-${STAGE}" --query 'Stacks[0].Outputs' --output json)"
+          APP_URL="$(jq -r '.[] | select(.OutputKey == "ApplicationUrl") | .OutputValue' <<< "$OUTPUTS")"
+          test -n "$APP_URL" && test "$APP_URL" != "null"
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent --show-error "$APP_URL/api/health" >/dev/null; then break; fi
+            if [ "$attempt" -eq 40 ]; then echo "Application liveness check failed."; exit 1; fi
+            sleep 10
+          done
+          curl --fail --silent --show-error "$APP_URL/auth/register" >/dev/null
+          STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --request POST "$APP_URL/api/auth/login/start" \
+            --header 'content-type: application/json' --data '{}')"
+          test "$STATUS" = "400"
+          echo "Liveness, registration page and auth request validation passed. Complete a real OTP registration before production promotion."
