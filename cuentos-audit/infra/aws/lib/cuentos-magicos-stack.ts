@@ -282,8 +282,10 @@ export class CuentosMagicosStack extends cdk.Stack {
       assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'),
       description: 'Short-lived migration task. Reads the RDS master secret through ECS injection and writes only the two runtime DB secrets.',
     });
-    databaseSecret.grantReadWrite(migrationTaskRole);
-    serviceDatabaseSecret.grantReadWrite(migrationTaskRole);
+    databaseSecret.grantRead(migrationTaskRole);
+    databaseSecret.grantWrite(migrationTaskRole);
+    serviceDatabaseSecret.grantRead(migrationTaskRole);
+    serviceDatabaseSecret.grantWrite(migrationTaskRole);
 
     const appDirectory = path.resolve(__dirname, '../../..');
     const image = ecs.ContainerImage.fromAsset(appDirectory, {
