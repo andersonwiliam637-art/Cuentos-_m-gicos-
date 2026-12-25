@@ -246,16 +246,7 @@ export class CuentosMagicosStack extends cdk.Stack {
     });
     storyArtBucket.grantReadWrite(taskRole);
     generationQueue.grantSendMessages(taskRole);
-    databaseSecret.grantRead(taskRole);
-    serviceDatabaseSecret.grantRead(taskRole);
-    aiSecret.grantRead(taskRole);
-    recurrenteSecret.grantRead(taskRole);
-    turnstileSecret.grantRead(taskRole);
-    taskRole.addToPolicy(new iam.PolicyStatement({
-      actions: ['kms:Decrypt'],
-      resources: [key.keyArn],
-      conditions: { StringEquals: { 'kms:ViaService': 'secretsmanager.' + this.region + '.amazonaws.com' } },
-    }));
+    // Secrets are injected by the ECS execution role; the application task role does not read Secrets Manager.
 
     const executionRole = new iam.Role(this, 'TaskExecutionRole', {
       roleName: 'CuentosMagicos-' + props.stage + '-TaskExecutionRole',
