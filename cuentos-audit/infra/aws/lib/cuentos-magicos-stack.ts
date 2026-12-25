@@ -96,7 +96,7 @@ export class CuentosMagicosStack extends cdk.Stack {
 
     const database = new rds.DatabaseInstance(this, 'Postgres', {
       engine: rds.DatabaseInstanceEngine.postgres({
-        version: rds.PostgresEngineVersion.of('16.4', '16'),
+        version: rds.PostgresEngineVersion.of('16.16', '16'),
       }),
       databaseName: 'cuentos_magicos',
       credentials: rds.Credentials.fromGeneratedSecret('cm_admin'),
