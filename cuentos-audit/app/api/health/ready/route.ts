@@ -15,7 +15,7 @@ export async function GET() {
     'HF_TEXT_PROVIDER',
     'HF_IMAGE_MODEL',
     'HF_IMAGE_PROVIDER',
-    'HF_MODERATION_ENDPOINT_URL',
+    'HF_MODERATION_MODEL',
     'STORY_ART_BUCKET',
   ];
   const missing = required.filter((key) => !process.env[key]);
