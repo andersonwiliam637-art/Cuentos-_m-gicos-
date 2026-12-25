@@ -33,7 +33,7 @@ jobs:
       HF_TEXT_PROVIDER: ci-placeholder
       HF_IMAGE_MODEL: ci-placeholder
       HF_IMAGE_PROVIDER: ci-placeholder
-      HF_MODERATION_ENDPOINT_URL: https://example.invalid/moderation
+      HF_MODERATION_MODEL: Horizon-Labs/content-safety-guard-small
       TURNSTILE_ENFORCED: "false"
       AUTH_COOKIE_SECURE: "false"
       APP_PUBLIC_URL: https://example.invalid
