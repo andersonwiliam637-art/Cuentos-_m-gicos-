@@ -79,39 +79,27 @@ export async function generateImage(prompt: string): Promise<Buffer> {
  * Generation models are never silently reused as safety classifiers.
  */
 export async function moderateWithHuggingFace(text: string) {
-  const endpoint = process.env.HF_MODERATION_ENDPOINT_URL?.trim();
-  const token = process.env.HF_TOKEN?.trim();
-  if (!endpoint || !token) throw new Error('HF_MODERATION_NOT_CONFIGURED');
+  const model = required('HF_MODERATION_MODEL', process.env.HF_MODERATION_MODEL);
+  if (!text.trim() || text.length > 12000) {
+    return { allowed: false as const, riskCode: 'provider_moderation_invalid_input' };
+  }
 
-  const url = new URL(endpoint);
-  if (url.protocol !== 'https:') throw new Error('HF_MODERATION_ENDPOINT_MUST_USE_HTTPS');
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: 'Bearer ' + token,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      inputs: [
-        'Clasifica este contenido para una aplicación infantil en español. Evalúa riesgos sexuales, explotación o grooming, autolesión, violencia, odio, datos personales, instrucciones peligrosas y manipulación. Responde únicamente SAFE o UNSAFE. CONTENIDO: ' +
-          text.slice(0, 12000),
-      ],
-      parameters: { max_new_tokens: 16, return_full_text: false },
-    }),
-    signal: AbortSignal.timeout(30000),
-    cache: 'no-store',
+  // This multilingual classifier is one safety signal, not a standalone child-safety guarantee.
+  const result = await getClient().textClassification({
+    model,
+    provider: 'hf-inference',
+    inputs: text.slice(0, 12000),
+    parameters: { function_to_apply: 'sigmoid', top_k: 16 },
   });
 
-  if (!response.ok) throw new Error('HF_MODERATION_HTTP_' + response.status);
-  const payload: unknown = await response.json();
-  const output = Array.isArray(payload)
-    ? (payload[0] as { generated_text?: unknown } | undefined)?.generated_text
-    : (payload as { generated_text?: unknown })?.generated_text;
+  const scores = Array.isArray(result) ? result : [];
+  const unsafe = scores.find((item) => item.label?.trim().toLowerCase() === 'unsafe');
+  if (!unsafe || typeof unsafe.score !== 'number' || !Number.isFinite(unsafe.score)) {
+    throw new Error('HF_MODERATION_INVALID_RESPONSE');
+  }
 
-  if (typeof output !== 'string') throw new Error('HF_MODERATION_INVALID_RESPONSE');
-  const decision = output.trim().split(/\s+/)[0]?.replace(/[^a-z]/gi, '').toLowerCase();
-  if (decision === 'safe') return { allowed: true as const };
-  if (decision === 'unsafe') return { allowed: false as const, riskCode: 'provider_moderation_flagged' };
-  throw new Error('HF_MODERATION_UNCLEAR_RESPONSE');
+  if (unsafe.score >= 0.5) {
+    return { allowed: false as const, riskCode: 'provider_moderation_flagged' };
+  }
+  return { allowed: true as const };
 }
