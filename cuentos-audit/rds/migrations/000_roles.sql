@@ -2,11 +2,42 @@
 -- Run as the RDS master administrator before 001_application_schema.sql.
 -- Runtime logins are distinct from the master account and have no passwords in source control.
 
-create role authenticated nologin;
-create role anon nologin;
-create role service_role nologin bypassrls;
-create role cm_app login inherit;
-create role cm_service login inherit bypassrls;
+do $
+begin
+  create role authenticated nologin;
+exception when duplicate_object then null;
+end
+$;
+do $
+begin
+  create role anon nologin;
+exception when duplicate_object then null;
+end
+$;
+do $
+begin
+  create role service_role nologin bypassrls;
+exception when duplicate_object then null;
+end
+$;
+do $
+begin
+  create role cm_app login inherit;
+exception when duplicate_object then null;
+end
+$;
+do $
+begin
+  create role cm_service login inherit bypassrls;
+exception when duplicate_object then null;
+end
+$;
+
+alter role authenticated nologin;
+alter role anon nologin;
+alter role service_role nologin bypassrls;
+alter role cm_app login inherit;
+alter role cm_service login inherit bypassrls;
 
 grant authenticated to cm_app;
 grant service_role to cm_service;
