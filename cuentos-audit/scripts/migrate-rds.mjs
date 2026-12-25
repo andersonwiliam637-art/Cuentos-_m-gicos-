@@ -22,12 +22,12 @@ function quoteSqlLiteral(value) {
 }
 
 function stripOuterTransaction(source) {
-  const leading = source.match(/^(?:(?:\\s+)|(?:--[^\\n]*(?:\\n|$))|(?:\\*[\\s\\S]*?\\*\\/))*/);
-  const prefix = leading?.[0] ?? '';
-  let body = source.slice(prefix.length);
-  if (/^begin\\s*;/i.test(body)) body = body.replace(/^begin\\s*;/i, '');
-  body = body.replace(/\\s*commit\\s*;\\s*$/i, '\\n');
-  return prefix + body;
+  let result = source.replace(
+    /^((?:\s|--[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)*)BEGIN\s*;/i,
+    '$1',
+  );
+  result = result.replace(/COMMIT\s*;\s*$/i, '');
+  return result;
 }
 
 function sha256(value) {
@@ -58,8 +58,7 @@ async function getTaskCredentials() {
 async function secretsManagerRequest(target, input) {
   const credentials = await getTaskCredentials();
   const host = 'secretsmanager.' + REGION + '.amazonaws.com';
-  const now = new Date();
-  const amzDate = now.toISOString().replace(/[:-]|\\.\\d{3}/g, '');
+  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
   const dateStamp = amzDate.slice(0, 8);
   const body = JSON.stringify(input);
   const canonicalHeaders = [
@@ -68,7 +67,7 @@ async function secretsManagerRequest(target, input) {
     ['x-amz-date', amzDate],
     ['x-amz-security-token', credentials.Token.trim()],
     ['x-amz-target', target],
-  ].map(([key, value]) => key + ':' + String(value).trim() + '\\n').join('');
+  ].map(([key, value]) => key + ':' + String(value).trim() + '\n').join('');
   const signedHeaders = 'content-type;host;x-amz-date;x-amz-security-token;x-amz-target';
   const canonicalRequest = [
     'POST',
@@ -77,14 +76,14 @@ async function secretsManagerRequest(target, input) {
     canonicalHeaders,
     signedHeaders,
     sha256(body),
-  ].join('\\n');
+  ].join('\n');
   const scope = dateStamp + '/' + REGION + '/secretsmanager/aws4_request';
   const stringToSign = [
     'AWS4-HMAC-SHA256',
     amzDate,
     scope,
     sha256(canonicalRequest),
-  ].join('\\n');
+  ].join('\n');
 
   const dateKey = hmac('AWS4' + credentials.SecretAccessKey, dateStamp);
   const regionKey = hmac(dateKey, REGION);
@@ -161,7 +160,6 @@ async function main() {
 
   const appSecretArn = required('APPLICATION_DATABASE_SECRET_ARN');
   const serviceSecretArn = required('SERVICE_DATABASE_SECRET_ARN');
-
   const [appSecret, serviceSecret] = await Promise.all([
     readSecretJson(appSecretArn),
     readSecretJson(serviceSecretArn),
@@ -186,19 +184,18 @@ async function main() {
   });
 
   try {
-    await sql.unsafe(`
-      create table if not exists public.schema_migrations (
-        filename text primary key,
-        applied_at timestamptz not null default now()
-      )
-    `);
+    await sql.unsafe(
+      'create table if not exists public.schema_migrations (' +
+      'filename text primary key, applied_at timestamptz not null default now())',
+    );
     await sql.unsafe("select pg_advisory_lock(hashtextextended('cuentos-magicos-schema-migrations', 0))");
 
     for (const filename of MIGRATIONS) {
-      const [applied] = await sql`
-        select filename from public.schema_migrations where filename = ${filename}
-      `;
-      if (applied) continue;
+      const applied = await sql.unsafe(
+        'select filename from public.schema_migrations where filename = $1',
+        [filename],
+      );
+      if (applied.length) continue;
 
       const migrationPath = path.join(process.cwd(), 'rds', 'migrations', filename);
       const source = await readFile(migrationPath, 'utf8');
@@ -210,15 +207,15 @@ async function main() {
           await tx.unsafe('alter role cm_app with password ' + quoteSqlLiteral(appPassword));
           await tx.unsafe('alter role cm_service with password ' + quoteSqlLiteral(servicePassword));
         }
-        await tx`
-          insert into public.schema_migrations(filename)
-          values (${filename})
-        `;
+        await tx.unsafe(
+          'insert into public.schema_migrations(filename) values ($1)',
+          [filename],
+        );
       });
     }
 
-    // Reassert the limited runtime-role passwords on retries, then persist only their
-    // connection URLs in Secrets Manager. The RDS master credential never enters the app task.
+    // Reassert limited runtime-role passwords on retries. The RDS master credential
+    // never enters the web application task or its DATABASE_URL.
     await sql.unsafe('alter role cm_app with password ' + quoteSqlLiteral(appPassword));
     await sql.unsafe('alter role cm_service with password ' + quoteSqlLiteral(servicePassword));
 
@@ -234,18 +231,21 @@ async function main() {
       SecretString: JSON.stringify({ DATABASE_SERVICE_URL: serviceUrl }),
     });
 
-    const [checks] = await sql`
-      select
-        to_regclass('public.profiles') is not null as profiles_ready,
-        to_regclass('public.stories') is not null as stories_ready,
-        to_regclass('public.guardian_consent_events') is not null as guardian_consent_ready,
-        to_regclass('public.payment_intents') is not null as payment_intents_ready
-    `;
-    if (!checks?.profiles_ready || !checks?.stories_ready || !checks?.guardian_consent_ready || !checks?.payment_intents_ready) {
+    const checks = await sql.unsafe(
+      "select " +
+      "to_regclass('public.profiles') is not null as profiles_ready, " +
+      "to_regclass('public.stories') is not null as stories_ready, " +
+      "to_regclass('public.guardian_consent_events') is not null as guardian_consent_ready, " +
+      "to_regclass('public.payment_intents') is not null as payment_intents_ready",
+    );
+    const check = checks[0];
+    if (!check?.profiles_ready || !check?.stories_ready || !check?.guardian_consent_ready || !check?.payment_intents_ready) {
       throw new Error('DATABASE_SCHEMA_VALIDATION_FAILED');
     }
 
-    const applied = await sql`select filename from public.schema_migrations order by filename`;
+    const applied = await sql.unsafe(
+      'select filename from public.schema_migrations order by filename',
+    );
     console.log('database_migrations_complete', applied.map((row) => row.filename).join(','));
   } finally {
     try {
