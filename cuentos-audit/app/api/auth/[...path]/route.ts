@@ -35,11 +35,13 @@ async function proxyNeonAuth(request: Request, context: RouteContext) {
   const target = new URL(`${baseUrl.replace(/\/$/, '')}/${path.map(encodeURIComponent).join('/')}`);
   target.search = new URL(request.url).search;
 
-  const headers = new Headers(request.headers);
-  for (const name of HOP_BY_HOP_HEADERS) headers.delete(name);
-  headers.delete('x-forwarded-host');
-  headers.delete('x-forwarded-proto');
-  headers.delete('forwarded');
+  // Forward only browser-auth headers. In particular, never forward the
+  // incoming Host or proxy headers: fetch must address Neon using its own host.
+  const headers = new Headers();
+  for (const name of ['accept', 'authorization', 'content-type', 'cookie', 'origin', 'referer', 'user-agent', 'x-requested-with']) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
 
   const method = request.method.toUpperCase();
   const hasBody = !['GET', 'HEAD'].includes(method);
