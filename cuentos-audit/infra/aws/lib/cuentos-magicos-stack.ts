@@ -14,7 +14,6 @@ import * as rds from 'aws-cdk-lib/aws-rds';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as ses from 'aws-cdk-lib/aws-ses';
-import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 
 interface CuentosMagicosStackProps extends cdk.StackProps {
@@ -171,21 +170,6 @@ export class CuentosMagicosStack extends cdk.Stack {
       tokenValidityUnits: { refreshToken: 'days', accessToken: 'minutes', idToken: 'minutes' },
     });
 
-    const generationDlq = new sqs.Queue(this, 'GenerationDeadLetterQueue', {
-      queueName: prefix.replaceAll('/', '-') + '-generation-dlq',
-      retentionPeriod: cdk.Duration.days(14),
-      encryption: sqs.QueueEncryption.KMS,
-      encryptionMasterKey: key,
-    });
-    const generationQueue = new sqs.Queue(this, 'GenerationQueue', {
-      queueName: prefix.replaceAll('/', '-') + '-generation',
-      visibilityTimeout: cdk.Duration.minutes(6),
-      retentionPeriod: cdk.Duration.days(4),
-      encryption: sqs.QueueEncryption.KMS,
-      encryptionMasterKey: key,
-      deadLetterQueue: { queue: generationDlq, maxReceiveCount: 4 },
-    });
-
     const databaseSecret = new secretsmanager.Secret(this, 'ApplicationDatabaseSecret', {
       secretName: prefix + '/database',
       description: 'DATABASE_URL for the restricted cm_app role only, not the RDS master account.',
@@ -203,17 +187,6 @@ export class CuentosMagicosStack extends cdk.Stack {
       'HuggingFaceSecret',
       'cuentos-magicos/huggingface',
     );
-    const recurrenteSecret = new secretsmanager.Secret(this, 'RecurrenteSecret', {
-      secretName: prefix + '/recurrente',
-      description: 'Recurrente API credentials, webhook secret and approved product IDs.',
-      secretObjectValue: {
-        RECURRENTE_SECRET_KEY: cdk.SecretValue.unsafePlainText('REPLACE_BEFORE_FIRST_DEPLOY'),
-        RECURRENTE_WEBHOOK_SECRET: cdk.SecretValue.unsafePlainText('REPLACE_BEFORE_FIRST_DEPLOY'),
-        RECURRENTE_BASIC_PRODUCT_ID: cdk.SecretValue.unsafePlainText('REPLACE_WITH_BASIC_PRODUCT_ID'),
-        RECURRENTE_FAMILY_PREMIUM_PRODUCT_ID: cdk.SecretValue.unsafePlainText('REPLACE_WITH_FAMILY_PRODUCT_ID'),
-        RECURRENTE_PLUS_FAMILY_PRODUCT_ID: cdk.SecretValue.unsafePlainText('REPLACE_WITH_PLUS_PRODUCT_ID'),
-      },
-    });
     const turnstileSecret = new secretsmanager.Secret(this, 'TurnstileSecret', {
       secretName: prefix + '/turnstile',
       description: 'Cloudflare Turnstile secret and public site key.',
@@ -240,7 +213,6 @@ export class CuentosMagicosStack extends cdk.Stack {
       description: 'Application runtime role. No IAM user access keys are used by the container.',
     });
     storyArtBucket.grantReadWrite(taskRole);
-    generationQueue.grantSendMessages(taskRole);
     // Secrets are injected by the ECS execution role; the application task role does not read Secrets Manager.
 
     const executionRole = new iam.Role(this, 'TaskExecutionRole', {
@@ -251,7 +223,6 @@ export class CuentosMagicosStack extends cdk.Stack {
     databaseSecret.grantRead(executionRole);
     serviceDatabaseSecret.grantRead(executionRole);
     aiSecret.grantRead(executionRole);
-    recurrenteSecret.grantRead(executionRole);
     turnstileSecret.grantRead(executionRole);
     key.grantDecrypt(executionRole);
 
@@ -304,21 +275,16 @@ export class CuentosMagicosStack extends cdk.Stack {
         COGNITO_USER_POOL_ID: userPool.ref,
         COGNITO_CLIENT_ID: userPoolClient.ref,
         STORY_ART_BUCKET: storyArtBucket.bucketName,
-        STORY_GENERATION_QUEUE_URL: generationQueue.queueUrl,
         TURNSTILE_ENFORCED: isProduction ? 'true' : 'false',
+        TURNSTILE_EXPECTED_HOSTNAMES: isProduction ? new URL(appUrl!).hostname : '',
         AUTH_COOKIE_SECURE: certificateArn ? 'true' : 'false',
         APP_PUBLIC_URL: appUrl ?? '',
-        PAYMENT_PROVIDER: 'recurrente',
+        PAYMENT_PROVIDER: 'disabled',
       },
       secrets: {
         DATABASE_URL: ecs.Secret.fromSecretsManager(databaseSecret, 'DATABASE_URL'),
         DATABASE_SERVICE_URL: ecs.Secret.fromSecretsManager(serviceDatabaseSecret, 'DATABASE_SERVICE_URL'),
         HF_TOKEN: ecs.Secret.fromSecretsManager(aiSecret, 'HF_TOKEN'),
-        RECURRENTE_SECRET_KEY: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_SECRET_KEY'),
-        RECURRENTE_WEBHOOK_SECRET: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_WEBHOOK_SECRET'),
-        RECURRENTE_BASIC_PRODUCT_ID: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_BASIC_PRODUCT_ID'),
-        RECURRENTE_FAMILY_PREMIUM_PRODUCT_ID: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_FAMILY_PREMIUM_PRODUCT_ID'),
-        RECURRENTE_PLUS_FAMILY_PRODUCT_ID: ecs.Secret.fromSecretsManager(recurrenteSecret, 'RECURRENTE_PLUS_FAMILY_PRODUCT_ID'),
         TURNSTILE_SECRET_KEY: ecs.Secret.fromSecretsManager(turnstileSecret, 'TURNSTILE_SECRET_KEY'),
         TURNSTILE_SITE_KEY: ecs.Secret.fromSecretsManager(turnstileSecret, 'TURNSTILE_SITE_KEY'),
       },
@@ -501,10 +467,12 @@ export class CuentosMagicosStack extends cdk.Stack {
     });
 
     new cdk.CfnOutput(this, 'ApplicationUrl', {
-      value: (certificateArn ? 'https://' : 'http://') + loadBalancer.loadBalancerDnsName,
-      description: certificateArn
-        ? 'ALB HTTPS endpoint. Configure final-domain DNS before cutover.'
-        : 'Temporary staging HTTP endpoint only; production requires ACM TLS.',
+      value: appUrl ?? ((certificateArn ? 'https://' : 'http://') + loadBalancer.loadBalancerDnsName),
+      description: 'The single public Cuentos Magicos application URL.',
+    });
+    new cdk.CfnOutput(this, 'LoadBalancerDnsName', {
+      value: loadBalancer.loadBalancerDnsName,
+      description: 'Origin hostname for the public application DNS CNAME or ALIAS record.',
     });
     new cdk.CfnOutput(this, 'DatabaseEndpoint', {
       value: database.instanceEndpoint.hostname,
@@ -513,7 +481,6 @@ export class CuentosMagicosStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'CognitoUserPoolId', { value: userPool.ref });
     new cdk.CfnOutput(this, 'CognitoClientId', { value: userPoolClient.ref });
     new cdk.CfnOutput(this, 'StoryArtBucketNameOutput', { value: storyArtBucket.bucketName });
-    new cdk.CfnOutput(this, 'GenerationQueueUrl', { value: generationQueue.queueUrl });
     new cdk.CfnOutput(this, 'ApplicationTaskRoleArn', { value: taskRole.roleArn });
     new cdk.CfnOutput(this, 'MigrationTaskDefinitionArn', { value: migrationTaskDefinition.taskDefinitionArn });
     new cdk.CfnOutput(this, 'MigrationClusterName', { value: cluster.clusterName });
