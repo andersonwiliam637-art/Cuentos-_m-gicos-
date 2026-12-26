@@ -43,14 +43,6 @@ async function proxyNeonAuth(request: Request, context: RouteContext) {
     if (value) headers.set(name, value);
   }
 
-  console.info('neon_auth_proxy_diagnostic', {
-    targetHost: target.host,
-    targetPath: target.pathname,
-    origin: headers.get('origin'),
-    hasHostHeader: headers.has('host'),
-    hasForwardedHostHeader: headers.has('x-forwarded-host'),
-  });
-
   const method = request.method.toUpperCase();
   const hasBody = !['GET', 'HEAD'].includes(method);
   const body = hasBody ? await request.arrayBuffer() : undefined;
