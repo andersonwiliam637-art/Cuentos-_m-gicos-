@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/neon/server';
 import { getAdminSql, getRows } from '@/lib/db/admin';
-import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
+import { enforceUserRateLimit } from '@/lib/neon/rate-limit';
 
 const schema = z.object({
   activityId: z.string().uuid(),

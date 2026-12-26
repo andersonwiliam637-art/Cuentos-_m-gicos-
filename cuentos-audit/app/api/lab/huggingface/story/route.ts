@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/server';
-import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
+import { createClient } from '@/lib/neon/server';
+import { enforceUserRateLimit } from '@/lib/neon/rate-limit';
 import { moderateChildInput, moderateChildOutput } from '@/lib/safety/content';
 
 export const runtime = 'nodejs';

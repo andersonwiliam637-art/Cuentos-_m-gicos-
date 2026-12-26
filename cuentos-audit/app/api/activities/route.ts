@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import OpenAI from 'openai';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/neon/server';
 import { getAdminSql } from '@/lib/db/admin';
-import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
+import { enforceUserRateLimit } from '@/lib/neon/rate-limit';
 import { moderateChildInput, moderateChildOutput, moderateWithOpenAI } from '@/lib/safety/content';
 import { recordSafetyEvent } from '@/lib/safety/events';
 

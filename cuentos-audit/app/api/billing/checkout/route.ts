@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/neon/server';
 import { getAdminSql, getRows } from '@/lib/db/admin';
 
 const schema = z.object({ plan: z.enum(['basic', 'family_premium', 'plus_family']) }).strict();

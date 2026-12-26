@@ -1,8 +1,8 @@
 import { createClient as createNeonClient } from '@neon/neon-js/supabase';
 
 /**
- * Browser-side client. Auth is same-origin through the Next.js rewrite so the
- * Better Auth session cookie belongs to the Cuentos Mágicos app domain.
+ * Browser-side Neon client. Neon Auth stays same-origin through the app's
+ * /api/auth proxy; the SDK adapter is provided by Neon.
  */
 export function createClient() {
   if (typeof window === 'undefined') {

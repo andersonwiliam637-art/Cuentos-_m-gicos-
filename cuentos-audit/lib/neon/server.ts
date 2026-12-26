@@ -1,7 +1,7 @@
 import { createClient as createNeonClient } from '@neon/neon-js/supabase';
 import { cookies } from 'next/headers';
 
-export type NeonSupabaseClient = ReturnType<typeof createNeonClient>;
+export type NeonClient = ReturnType<typeof createNeonClient>;
 
 function requiredEnv(name: string, value: string | undefined): string {
   if (!value) throw new Error(`MISSING_ENV:${name}`);
@@ -9,11 +9,10 @@ function requiredEnv(name: string, value: string | undefined): string {
 }
 
 /**
- * Server-side Supabase-compatible adapter backed by Neon Auth + Neon Data API.
- * The Neon Auth cookie is forwarded explicitly so API routes can validate the
- * current browser session without exposing database credentials.
+ * Server-side Neon client using Neon Auth + Neon Data API.
+ * The auth cookie is forwarded explicitly; database credentials remain server-only.
  */
-export async function createClient(): Promise<NeonSupabaseClient> {
+export async function createClient(): Promise<NeonClient> {
   const cookieStore = await cookies();
   const cookieHeader = cookieStore
     .getAll()
