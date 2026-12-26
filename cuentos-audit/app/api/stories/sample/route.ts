@@ -37,6 +37,10 @@ Desde aquel día, Luma cuidó su jardín y recordó que cada pequeño esfuerzo p
 };
 
 export async function POST() {
+  if (process.env.VERCEL_ENV !== 'preview' || process.env.SAMPLE_STORY_TEST_ENABLED !== 'true') {
+    return NextResponse.json({ error: 'La función de cuentos de muestra solo está disponible en pruebas.' }, { status: 404 });
+  }
+
   const client = await createClient();
   let jobId: string | null = null;
 
