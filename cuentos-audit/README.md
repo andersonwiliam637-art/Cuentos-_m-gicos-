@@ -1,107 +1,107 @@
 # Cuentos Mágicos
 
-Plataforma educativa familiar para que un adulto responsable cree cuentos personalizados, personajes, ilustraciones y actividades de aprendizaje para niños.
+Producto familiar educativo para que una persona adulta responsable cree cuentos, personajes, ilustraciones y actividades de aprendizaje.
 
-## Estado
+## Una sola plataforma oficial
 
-La rama aws/production-modernization prepara la arquitectura de destino y sustituye los proveedores de runtime de la rama de trabajo anterior por AWS y Hugging Face. No está desplegada en AWS y todavía no debe tratarse como producción verificada. Vercel permanece intacto como respaldo/staging.
+- **Producción:** AWS, en la región `us-east-1`.
+- **Única dirección pública prevista:** `https://cuentos.ingenieroai.pro`.
+- **Repositorio de despliegue actual:** rama `aws/production-modernization`.
+- **Runtime:** Next.js 15 en Docker sobre ECS Fargate, detrás de Application Load Balancer y AWS WAF.
+- **Datos:** PostgreSQL privado en Amazon RDS, con roles separados y políticas RLS.
+- **Identidad:** Amazon Cognito con códigos de acceso por correo para adultos responsables; los niños son perfiles internos, no cuentas de login.
+- **Archivos:** Amazon S3 privado, KMS, versionado y URLs firmadas de corta duración.
+- **IA:** Hugging Face Inference Providers, con modelos/proveedores fijados explícitamente.
+- **Correo:** Amazon SES.
+- **Seguridad:** IAM/OIDC, Secrets Manager, WAF, CloudWatch y CloudTrail.
 
-La migración real de cuentas y datos está bloqueada hasta obtener acceso autorizado al proyecto Supabase que figura en la configuración de Vercel o una exportación completa de PostgreSQL, Auth y Storage. La rama Neon preview inspeccionada no tenía registros de aplicación; eso no demuestra que el origen histórico de producción esté vacío.
+Vercel queda como un despliegue de vista previa heredado, no como una segunda aplicación ni como punto de acceso para clientes. No se debe anunciar ni usar otra URL como producción. La aplicación AWS todavía no está desplegada, por lo que el dominio oficial no debe darse por operativo hasta completar el despliegue, DNS y pruebas reales.
 
-## Arquitectura objetivo
+## Qué no forma parte de esta versión
 
-- Web/API: Next.js 15 App Router en Docker y Amazon ECS Fargate, detrás de Application Load Balancer.
-- Identidad: Amazon Cognito User Pools. El acceso es para adultos responsables; los niños son perfiles subordinados, no usuarios de login.
-- Datos: Amazon RDS PostgreSQL privado con políticas de Row Level Security (RLS).
-- Archivos: Amazon S3 privado, cifrado con KMS, versionado y URLs firmadas de corta duración.
-- Trabajos: Amazon SQS y Dead Letter Queue. El worker de generación independiente sigue siendo un requisito antes de habilitar el flujo asíncrono en producción.
-- IA: Hugging Face Inference Providers o Endpoint dedicado; texto e imágenes usan proveedores/modelos explícitos. No hay claves en el navegador.
-- Pagos: Recurrente, con firma de webhook y tratamiento transaccional/idempotente de eventos.
-- Seguridad y operación: AWS WAF, IAM roles, Secrets Manager, CloudWatch y CloudTrail.
-
-Detalle de decisiones en docs/architecture/adr-001-aws-runtime.md.
-
-## Requisitos
-
-- Node.js 24.x (la misma versión declarada en package.json, Dockerfile y CI).
-- Docker para validar la imagen.
-- AWS CDK 2 y una cuenta AWS con un rol de despliegue dedicado. No usar credenciales root.
-- Una cuenta Hugging Face con token de inferencia autorizado y créditos/proveedor disponibles.
-- Recurrente Sandbox para pruebas de pagos.
-- Cuenta Cloudflare Turnstile y dominio/origen HTTPS antes de pruebas públicas.
-
-## Desarrollo local
-
-    npm install
-    cp .env.example .env.local
-    npm run dev
-
-Configura los valores mínimos de Cognito, PostgreSQL, Hugging Face, S3 y Turnstile para las rutas que los necesiten. No guardes secretos reales en Git ni los compartas en un issue.
+- **Neon y Supabase no son bases de datos activas.** Sus antiguos scripts SQL se guardan en `legacy/neon-archive/` y `legacy/supabase-archive/` sólo como referencia. No ejecutar esos scripts contra RDS.
+- **Upstash Redis y QStash no se conectan a Cuentos Mágicos.** El Redis existente `managerws-redis` pertenece a ManagerWS.
+- **No se provisiona SQS ni un worker en esta primera versión.** La generación se ejecuta de forma síncrona en la API autenticada. Un sistema asíncrono sólo se añadirá cuando haya un consumidor implementado y probado.
+- **Los pagos de Recurrente están deshabilitados en el lanzamiento inicial.** No se usan secretos ni IDs de producto de otra aplicación. El checkout seguirá devolviendo “no configurado” hasta registrar los productos y credenciales propios de Cuentos Mágicos.
 
 ## Base de datos AWS
 
-Los scripts de RDS son una adaptación de las migraciones funcionales previas:
+Los únicos scripts ejecutables de la base están en `rds/migrations/`:
 
-1. rds/migrations/000_roles.sql crea los roles cm_app y cm_service, y las funciones de identidad PostgreSQL.
-2. rds/migrations/001_application_schema.sql instala las tablas, restricciones, funciones de negocio y políticas RLS.
+1. `000_roles.sql`: crea los roles `cm_app` y `cm_service`, además de funciones de identidad PostgreSQL.
+2. `001_application_schema.sql`: instala tablas, restricciones, funciones de negocio y políticas RLS.
+3. `002_payment_intents_and_entitlements.sql`: crea el libro de movimientos y períodos de pago, preparado para activar cobros después.
+4. `003_guardian_consent_audit.sql`: conserva evidencia mínima de consentimiento y administración adulta.
 
-Sólo aplicar sobre una base RDS nueva y vacía, en staging, después de revisar el SQL y hacer snapshot. Ejecutarlos como administrador RDS; nunca sobre la base Neon/Supabase actual ni durante una migración de datos. La cuenta cm_app no debe tener permisos de bypass RLS. cm_service es exclusivamente servidor y nunca se entrega al navegador.
+El pipeline ejecuta estas migraciones sobre el RDS nuevo antes de refrescar las tareas web. Nunca ejecutar estos archivos sobre una base histórica. El rol `cm_app` no tiene `BYPASSRLS`; `cm_service` es exclusivo del servidor y nunca se entrega al navegador.
 
-Las rutas de la aplicación validan el JWT de Cognito y establecen el app.user_id transaccional antes de consultar PostgreSQL. Los procesos privilegiados usan DATABASE_SERVICE_URL desde Secrets Manager. El rol cm_service tiene BYPASSRLS y queda reservado al servidor; cm_app no tiene BYPASSRLS. El ledger payment_intents conserva cada cobro y período por separado para que una renovación o un reembolso no sobrescriba el historial de la suscripción.
+### Datos históricos
 
-## Migración de cuentas y contenido
+No se ha ejecutado ninguna migración de usuarios ni de cuentos. La rama Neon `preview` inspeccionada no tenía registros de aplicación, pero el antiguo proyecto Supabase no pudo verificarse con el acceso disponible; por tanto, no se afirma que el origen histórico esté vacío.
 
-Consultar docs/migration/data-migration-runbook.md. No hay migración ejecutada. Se exige exportación autenticada y backup verificable del origen real, manifiestos y hashes de archivos, mapeo de IDs a Cognito y conciliación de pagos/objetos antes de redirigir usuarios. No copiar hashes de contraseña como si fueran compatibles con Cognito; planificar activación o restablecimiento de acceso.
+Antes de mover datos reales se necesita una exportación autenticada de PostgreSQL, Auth y Storage, junto con un manifiesto de archivos y hashes. No copiar hashes de contraseña a Cognito como si fueran compatibles. Si el producto anterior nunca tuvo usuarios ni contenido que conservar, la puesta en marcha puede ser una base nueva; esa condición debe confirmarse antes de descartar cualquier origen histórico.
 
 ## IA y privacidad infantil
 
-La capa de IA usa lib/ai/huggingface.ts. Se requieren HF_TOKEN, modelo/proveedor explícitos para texto e imagen y HF_MODERATION_MODEL dedicado. El adaptador exige una respuesta válida del clasificador y falla cerrado si no está configurado o la respuesta es ambigua.
+La capa de IA vive en `lib/ai/huggingface.ts`. El token `HF_TOKEN` se importa desde el secreto AWS ya existente `cuentos-magicos/huggingface`; los nombres de modelos y proveedores se fijan en la infraestructura, no en el navegador.
 
-No enviar nombres reales, correos, teléfonos ni identificadores de niños a modelos. La generación de cuentos usa un alias genérico y reinserta el nombre elegido localmente. Hugging Face Inference Providers puede enrutar a proveedores externos; que la aplicación se aloje en AWS no significa que la inferencia ocurra dentro de AWS. Antes de producción se debe verificar subprocesador, región, retención y condiciones contractuales. Si se exige procesamiento únicamente en AWS, evaluar pesos autoalojados en SageMaker o infraestructura GPU dedicada.
+- Texto: `deepseek-ai/DeepSeek-V4.1-Flash` mediante `deepinfra`.
+- Ilustraciones: `black-forest-labs/FLUX.1-schnell` mediante `fal-ai`.
+- Moderación: `Horizon-Labs/content-safety-guard-small` mediante `hf-inference`.
 
-La moderación basada en patrones es una defensa complementaria, no una garantía. Validar un modelo de seguridad multilingüe en español y contenido infantil con pruebas sintéticas/adversariales y revisión humana; no realizar pruebas con datos reales de menores.
+La generación de cuentos usa un alias y no envía al modelo nombres reales, correos, teléfonos ni identificadores de menores. Hugging Face puede enrutar inferencia a proveedores externos; que la web se aloje en AWS no significa que la inferencia ocurra dentro de AWS. Antes de aceptar usuarios reales hay que verificar permisos/licencias del modelo, disponibilidad y créditos del proveedor, subprocesadores, región y retención. La moderación es una capa, no una garantía de seguridad infantil: se requieren pruebas adversariales sintéticas, monitoreo y vía de escalamiento humano.
 
-## AWS CDK
+## Acceso, correo y Turnstile
 
-La infraestructura está en infra/aws/. No se despliega por ejecutar los tests. ECS reutiliza el secreto existente `cuentos-magicos/huggingface`; el valor `HF_TOKEN` se inyecta como secreto y los nombres de modelos/proveedores se configuran como variables no sensibles.
+Cognito utiliza códigos de un solo uso por correo y SES como proveedor de entrega. El remitente de producción es `no-reply@ingenieroai.pro`.
 
-    cd infra/aws
-    npm install
-    npx cdk synth -c stage=staging
+El widget Turnstile existente de Cuentos Mágicos debe autorizar el hostname `cuentos.ingenieroai.pro`. La clave pública y el secreto se guardan en AWS Secrets Manager, en:
 
-La fase de producción exige un certificado ACM regional (certificateArn) y una URL HTTPS (appUrl). Antes de desplegar, revisar costes de NAT Gateways, ALB, RDS Multi-AZ, Fargate, WAF, KMS, Secrets Manager, logs e inferencia. Reemplazar todos los valores REPLACE_* de Secrets Manager y configurar los roles PostgreSQL de aplicación/servicio.
+`cuentos-magicos/production/turnstile`
 
-La cola SQS está provisionada en IaC, pero el worker y su consumidor aún deben terminarse y probarse antes de habilitar generación asíncrona en AWS. La ruta web actual no se debe presentar como ejecución por cola mientras no exista ese worker.
+El secreto debe contener las propiedades `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`. El workflow comprueba que existan valores reales antes de desplegar. El backend valida mediante Siteverify y compara el hostname con `cuentos.ingenieroai.pro`; si Turnstile no está configurado, el registro público falla cerrado.
 
-## Recurrente
+## AWS y despliegue
 
-RECURRENTE_SECRET_KEY, RECURRENTE_WEBHOOK_SECRET, los tres IDs de producto y APP_PUBLIC_URL son configuración de servidor. El checkout usa una clave idempotente por orden. Los webhooks validan firma Svix y procesan la persistencia de evento, orden y cambio de plan en una misma transacción.
+La infraestructura se define en `infra/aws/` y se despliega manualmente por GitHub Actions mediante OIDC. No utilizar claves AWS permanentes ni credenciales root para desplegar.
 
-El endpoint POST /api/billing/portal responde 501 intencionadamente: no se inventa una URL genérica de portal. El panel de gestión de plan debe desarrollarse contra los endpoints de suscripción de Recurrente que la cuenta tenga habilitados y probarse antes de vender planes recurrentes.
+- Cuenta AWS dedicada: `358122645390`.
+- Región: `us-east-1`.
+- Stack único: `CuentosMagicos-production`.
+- Certificado ACM emitido: `e5ca6fcc-4834-4ab6-9377-5c87891d45fd`.
+- URL pública: `https://cuentos.ingenieroai.pro`.
 
-## Planes de producto
+El stack exporta `LoadBalancerDnsName`; el registro DNS del hostname debe apuntar a ese ALB desde el proveedor DNS autoritativo. Route 53 no tiene una zona alojada para `ingenieroai.pro` en la cuenta AWS inspeccionada y la conexión Cloudflare actual no ve esa zona, así que el proveedor DNS debe confirmarse antes del cambio de registro.
 
-- Mágico Básico: Q99/mes, 1 perfil, 8 cuentos, 12 actividades y 3 ilustraciones mensuales.
-- Familiar Premium: Q199/mes, hasta 3 perfiles, 20 cuentos, 30 actividades y 10 ilustraciones mensuales.
-- Plus Familiar: Q349/mes, hasta 5 perfiles, 40 cuentos, 60 actividades y 20 ilustraciones mensuales.
+La base de datos usa un secreto administrativo generado por RDS. La tarea de migración crea los usuarios de aplicación/servicio y escribe las URLs de conexión restringidas en Secrets Manager; la tarea web nunca recibe el secreto maestro.
 
-Plus Familiar no es ilimitado. Las reservas mensuales se controlan desde PostgreSQL y no se acumulan.
+### Costos
 
-## Verificación previa al lanzamiento
+La arquitectura de alta disponibilidad usa RDS Multi-AZ, dos NAT Gateways, ALB, Fargate, WAF, KMS, Secrets Manager y registros. Estos servicios generan cargos recurrentes incluso con poco tráfico. Revisar la estimación mensual en AWS Pricing Calculator antes de ejecutar el workflow de producción. No despachar el workflow hasta aprobar el gasto estimado y verificar los secretos obligatorios.
 
-Ejecutar sólo al cerrar la implementación:
+## Configuración local
 
-    npm install
-    npm run typecheck
-    npm run lint
-    npm run build
+Requiere Node.js 24.x, Docker y dependencias de `package.json`.
 
-Pruebas de aceptación: OTP Cognito y cierre/renovación de sesión; aislamiento RLS con dos familias; cuota/rate limit concurrente; moderación previa/posterior y fallos cerrados; generación de cuentos/actividades/ilustraciones; S3 URLs firmadas; Recurrente Sandbox (checkout pagado, rechazado, cancelado, reintento, evento duplicado, firma inválida); restauración de backup; y pruebas de accesibilidad/móvil.
+```bash
+npm ci
+cp .env.example .env.local
+npm run typecheck
+npm run lint
+npm run build
+```
 
-## Bloqueos actuales de producción
+No guardar secretos reales en Git.
 
-1. Acceso autorizado o exportación del Supabase que podría contener los datos de producción.
-2. Rol AWS de despliegue dedicado, no root, y revisión de presupuesto.
-3. Dominio definitivo + ACM regional HTTPS.
-4. Token HF con permiso de inferencia, créditos y proveedor/modelos aprobados; endpoint de moderación infantil validado en español.
-5. Configurar credenciales Cognito/SES, Recurrente Sandbox, Turnstile y worker SQS.
+## Estado de lanzamiento
+
+Comprobado en CI: instalación limpia, typecheck, lint, build y síntesis CDK. La infraestructura aún no está desplegada. Para declarar producción operativa faltan:
+
+1. Autorizar el uso del widget Turnstile existente para `cuentos.ingenieroai.pro` y guardar sus credenciales en AWS Secrets Manager.
+2. Confirmar si hay datos históricos que migrar desde el antiguo origen o si se inicia con una base vacía.
+3. Confirmar el proveedor DNS autoritativo y apuntar el hostname al ALB que creará el stack.
+4. Verificar que el token Hugging Face tiene acceso/licencia al modelo de imagen y créditos del proveedor.
+5. Revisar y aprobar el gasto mensual de AWS.
+6. Ejecutar el workflow manual y completar registro OTP, creación/lectura de cuentos, aislamiento entre cuentas, recuperación de sesión y revisión de seguridad.
+
+No afirmar que Cuentos Mágicos está en producción hasta que la URL oficial, registro real, persistencia y generación hayan superado las pruebas end-to-end.
