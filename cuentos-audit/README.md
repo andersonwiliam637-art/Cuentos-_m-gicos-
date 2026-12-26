@@ -42,7 +42,7 @@ El navegador se comunica con Neon Auth mediante el endpoint same-origin `/api/au
 
 ### Archivo histórico de Supabase
 
-La carpeta `supabase/` se conserva únicamente como **archivo histórico de migraciones y referencia**. No forma parte de la conexión activa de la aplicación y sus scripts no deben ejecutarse contra Neon ni contra producción.
+La carpeta `legacy/supabase-archive/` conserva únicamente el **archivo histórico de migraciones y referencia**. No forma parte de la conexión activa de la aplicación y sus scripts no deben ejecutarse contra Neon ni contra producción.
 
 El paquete oficial `@neon/neon-js/supabase` es el adaptador de compatibilidad de Neon para su Data API; no conecta con el servicio Supabase. Los adaptadores propios de la aplicación viven en `lib/neon/`.
 
