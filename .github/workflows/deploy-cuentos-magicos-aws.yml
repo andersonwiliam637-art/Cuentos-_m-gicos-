@@ -8,8 +8,8 @@ on:
         required: true
         type: choice
         options:
-          - staging
-        default: staging
+          - production
+        default: production
 
 permissions:
   contents: read
@@ -33,8 +33,8 @@ jobs:
       STAGE: ${{ inputs.stage }}
       SES_SOURCE_ARN: arn:aws:ses:us-east-1:358122645390:identity/ingenieroai.pro
       SES_FROM_ADDRESS: no-reply@ingenieroai.pro
-      CERTIFICATE_ARN: ''
-      APP_URL: ''
+      CERTIFICATE_ARN: arn:aws:acm:us-east-1:358122645390:certificate/e5ca6fcc-4834-4ab6-9377-5c87891d45fd
+      APP_URL: https://cuentos.ingenieroai.pro
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,6 +59,9 @@ jobs:
           set -euo pipefail
           ACTUAL_ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
           test "$ACTUAL_ACCOUNT" = "$AWS_ACCOUNT_ID"
+          test "$STAGE" = "production"
+          test "$CERTIFICATE_ARN" = "arn:aws:acm:us-east-1:358122645390:certificate/e5ca6fcc-4834-4ab6-9377-5c87891d45fd"
+          test "$APP_URL" = "https://cuentos.ingenieroai.pro"
           test -n "$SES_SOURCE_ARN"
           test -n "$SES_FROM_ADDRESS"
 
@@ -139,19 +142,22 @@ jobs:
             --cluster "cuentos-magicos-${STAGE}" \
             --services "cuentos-magicos-web-${STAGE}"
 
-      - name: Verify staging HTTP routes
+      - name: Verify production HTTPS routes
         shell: bash
         run: |
           set -euo pipefail
           OUTPUTS="$(aws cloudformation describe-stacks --stack-name "CuentosMagicos-${STAGE}" --query 'Stacks[0].Outputs' --output json)"
-          APP_URL="$(jq -r '.[] | select(.OutputKey == "ApplicationUrl") | .OutputValue' <<< "$OUTPUTS")"
-          test -n "$APP_URL" && test "$APP_URL" != "null"
+          PUBLIC_URL="$(jq -r '.[] | select(.OutputKey == "ApplicationUrl") | .OutputValue' <<< "$OUTPUTS")"
+          ALB_DNS="$(jq -r '.[] | select(.OutputKey == "LoadBalancerDnsName") | .OutputValue' <<< "$OUTPUTS")"
+          test "$PUBLIC_URL" = "$APP_URL"
+          test -n "$ALB_DNS" && test "$ALB_DNS" != "null"
+          APP_HOST="${APP_URL#https://}"
           for attempt in $(seq 1 40); do
-            if curl --fail --silent --show-error "$APP_URL/api/health" >/dev/null; then break; fi
-            if [ "$attempt" -eq 40 ]; then echo "Application liveness check failed."; exit 1; fi
+            if curl --connect-to "${APP_HOST}:443:${ALB_DNS}:443" --fail --silent --show-error "$APP_URL/api/health" >/dev/null; then break; fi
+            if [ "$attempt" -eq 40 ]; then echo "Application liveness check failed through the final HTTPS hostname."; exit 1; fi
             sleep 10
           done
-          curl --fail --silent --show-error "$APP_URL/auth/register" >/dev/null
+          curl --connect-to "${APP_HOST}:443:${ALB_DNS}:443" --fail --silent --show-error "$APP_URL/auth/register" >/dev/null
           STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --request POST "$APP_URL/api/auth/login/start" \
             --header 'content-type: application/json' --data '{}')"
