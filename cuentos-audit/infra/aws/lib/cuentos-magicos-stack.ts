@@ -187,14 +187,13 @@ export class CuentosMagicosStack extends cdk.Stack {
       'HuggingFaceSecret',
       'cuentos-magicos/huggingface',
     );
-    const turnstileSecret = new secretsmanager.Secret(this, 'TurnstileSecret', {
-      secretName: prefix + '/turnstile',
-      description: 'Cloudflare Turnstile secret and public site key.',
-      secretObjectValue: {
-        TURNSTILE_SECRET_KEY: cdk.SecretValue.unsafePlainText('REPLACE_WITH_TURNSTILE_SECRET'),
-        TURNSTILE_SITE_KEY: cdk.SecretValue.unsafePlainText('REPLACE_WITH_TURNSTILE_SITE_KEY'),
-      },
-    });
+    // Existing production Turnstile credentials are stored out-of-band in Secrets Manager.
+    // The deployment workflow fails closed unless this secret exists and contains real values.
+    const turnstileSecret = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      'TurnstileSecret',
+      'cuentos-magicos/production/turnstile',
+    );
 
     const cluster = new ecs.Cluster(this, 'Cluster', {
       vpc,
