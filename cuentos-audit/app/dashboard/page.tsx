@@ -277,7 +277,7 @@ export default function Dashboard() {
                   <input required minLength={3} maxLength={200} value={storyForm.moralLesson} onChange={e => setStoryForm(current => ({ ...current, moralLesson: e.target.value }))} />
                 </label>
                 <button className="button button-primary form-submit" disabled={storyLoading}>{storyLoading ? 'Escribiendo la historia…' : '✦ Crear mi cuento'}</button>
-                <button type="button" className="button button-quiet form-submit" disabled={storyLoading} onClick={() => void createSampleStory()}>{storyLoading ? 'Guardando…' : 'Probar con un cuento de muestra'}</button>
+                {process.env.NEXT_PUBLIC_SAMPLE_STORY_TEST_ENABLED === 'true' && <button type="button" className="button button-quiet form-submit" disabled={storyLoading} onClick={() => void createSampleStory()}>{storyLoading ? 'Guardando…' : 'Probar con un cuento de muestra'}</button>}
               </form>
             </section>
 
