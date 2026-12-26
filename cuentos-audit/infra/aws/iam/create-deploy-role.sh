@@ -47,5 +47,10 @@ aws iam put-role-policy \
   --policy-name CuentosMagicosGitHubDeployPolicy \
   --policy-document "file://$SCRIPT_DIR/github-deploy-policy.json"
 
+aws iam delete-role-policy \
+  --role-name "$ROLE_NAME" \
+  --policy-name CuentosMagicosStagingEcsMigrationPolicy 2>/dev/null || true
+
+
 aws iam get-role --role-name "$ROLE_NAME" --query 'Role.[Arn,AssumeRolePolicyDocument]' --output json
 echo "OIDC role configured. No permanent AWS access key was created."
