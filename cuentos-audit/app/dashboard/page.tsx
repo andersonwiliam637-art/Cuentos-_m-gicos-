@@ -134,6 +134,23 @@ export default function Dashboard() {
     }
   }
 
+  async function createSampleStory() {
+    setStoryLoading(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/stories/sample', { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No se pudo guardar el cuento de muestra.');
+      setStories(current => [data.story, ...current]);
+      setSelectedStory(data.story);
+      setMessage(data.notice || 'Cuento de muestra guardado en tu biblioteca.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo guardar el cuento de muestra.');
+    } finally {
+      setStoryLoading(false);
+    }
+  }
+
   async function createActivity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setActivityLoading(true);
@@ -260,6 +277,7 @@ export default function Dashboard() {
                   <input required minLength={3} maxLength={200} value={storyForm.moralLesson} onChange={e => setStoryForm(current => ({ ...current, moralLesson: e.target.value }))} />
                 </label>
                 <button className="button button-primary form-submit" disabled={storyLoading}>{storyLoading ? 'Escribiendo la historia…' : '✦ Crear mi cuento'}</button>
+                <button type="button" className="button button-quiet form-submit" disabled={storyLoading} onClick={() => void createSampleStory()}>{storyLoading ? 'Guardando…' : 'Probar con un cuento de muestra'}</button>
               </form>
             </section>
 
