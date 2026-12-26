@@ -2,11 +2,11 @@
   "Version": "2012-10-17",
   "Statement": [{
     "Effect": "Allow",
-    "Principal": {"Federated": "arn:aws:iam::358122645390:oidc-provider/token.actions.githubusercontent.com"},
+    "Principal": { "Federated": "arn:aws:iam::358122645390:oidc-provider/token.actions.githubusercontent.com" },
     "Action": "sts:AssumeRoleWithWebIdentity",
     "Condition": {
-      "StringEquals": {"token.actions.githubusercontent.com:aud": "sts.amazonaws.com"},
-      "StringLike": {"token.actions.githubusercontent.com:sub": "repo:andersonwiliam637-art/Cuentos-_m-gicos-:ref:refs/heads/aws/production-modernization"}
+      "StringEquals": { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
+      "StringLike": { "token.actions.githubusercontent.com:sub": "repo:andersonwiliam637-art/Cuentos-_m-gicos-:ref:refs/heads/main" }
     }
   }]
 }
