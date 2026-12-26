@@ -4,3 +4,8 @@ node_modules
 !.env.example
 npm-debug.log*
 .DS_Store
+/infra/aws/node_modules/
+/infra/aws/cdk.out/
+/infra/aws/cdk.context.json
+/.next/
+*.tsbuildinfo

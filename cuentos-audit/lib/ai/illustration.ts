@@ -1,10 +1,4 @@
-import OpenAI from 'openai';
-
-function getOpenAI() {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error('OPENAI_API_KEY_MISSING');
-  return new OpenAI({ apiKey });
-}
+import { generateImage } from '@/lib/ai/huggingface';
 
 export async function generateIllustrationPrompt(args: {
   protagonistName: string;
@@ -12,19 +6,27 @@ export async function generateIllustrationPrompt(args: {
   visualTraits: string;
   scene: string;
 }) {
-  const safeScene = args.scene.replace(/\s+/g, ' ').trim().slice(0, 700);
-  return `Children's picture-book illustration. Main character: ${args.protagonistName}. Character description: ${args.characterDescription}. Visual traits: ${args.visualTraits}. Scene: ${safeScene}. Warm, friendly, imaginative, age-appropriate, no text, no logos, no frightening imagery.`;
+  // Do not send a real child's name or free-text character description to an external model.
+  const safeScene = args.scene
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[dato omitido]')
+    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '[dato omitido]')
+    .replace(/https?:\/\/\S+/gi, '[enlace omitido]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 500);
+  const style = args.visualTraits
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '')
+    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 250);
+
+  return 'Children picture-book illustration. Main subject: fictional storybook protagonist, never a real or identifiable child. ' +
+    (style ? 'Non-identifying art direction: ' + style + '. ' : '') +
+    'Scene: ' + safeScene + '. Warm, friendly, imaginative, age-appropriate, no text, no logos, no frightening imagery, no photorealistic depiction of a real child.';
 }
 
 export async function generateIllustration(prompt: string) {
-  if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY_MISSING');
-  const openai = getOpenAI();
-  const result = await openai.images.generate({
-    model: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1',
-    prompt,
-    size: '1024x1024',
-  });
-  const b64 = result.data?.[0]?.b64_json;
-  if (!b64) throw new Error('EMPTY_IMAGE_RESPONSE');
-  return Buffer.from(b64, 'base64');
+  return generateImage(prompt);
 }

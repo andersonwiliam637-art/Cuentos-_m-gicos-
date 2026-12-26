@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/backend/server';
 import { z } from 'zod';
 
 const characterSchema = z.object({
@@ -10,21 +10,21 @@ const characterSchema = z.object({
 });
 
 export async function GET() {
-  const supabase = await createClient();
-  const { data: user } = await supabase.auth.getUser();
+  const db = await createClient();
+  const { data: user } = await db.auth.getUser();
   if (!user.user) return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
-  const { data, error } = await supabase.from('characters').select('*').order('created_at', { ascending: false });
+  const { data, error } = await db.from('characters').select('*').order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'No se pudieron cargar los personajes' }, { status: 500 });
   return NextResponse.json({ characters: data });
 }
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const { data: user } = await supabase.auth.getUser();
+  const db = await createClient();
+  const { data: user } = await db.auth.getUser();
   if (!user.user) return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
   const parsed = characterSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: 'Datos inválidos', details: parsed.error.flatten() }, { status: 400 });
-  const { data, error } = await supabase.from('characters').insert({
+  const { data, error } = await db.from('characters').insert({
     user_id: user.user.id,
     name: parsed.data.name,
     description: parsed.data.description,

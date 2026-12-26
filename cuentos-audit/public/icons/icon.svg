@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071b64"/><stop offset=".55" stop-color="#4b22a5"/><stop offset="1" stop-color="#9a35d5"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#fff6b9" stop-opacity=".95"/><stop offset="1" stop-color="#f6b72b" stop-opacity="0"/></radialGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff0a4"/><stop offset=".48" stop-color="#ffc83f"/><stop offset="1" stop-color="#d88116"/></linearGradient>
+ <linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffef6"/><stop offset="1" stop-color="#f7d98b"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2368d8"/><stop offset="1" stop-color="#08194e"/></linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="13"/></filter>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<circle cx="256" cy="218" r="170" fill="#ffcf64" opacity=".22" filter="url(#soft)"/>
+<path d="M320 69a82 82 0 1 0 91 113 76 76 0 0 1-91-113Z" fill="url(#gold)"/>
+<g fill="#fff2a3"><path d="m124 95 9 21 22 8-22 8-9 22-8-22-22-8 22-8z"/><path d="m407 108 6 14 15 6-15 5-6 15-5-15-15-5 15-6z"/><path d="m366 212 5 11 12 5-12 4-5 12-4-12-12-4 12-5z"/></g>
+<path d="M186 256h39v-51h34v51h35v-75h30v75h34v-50h24v50h18v-16h-12v-75h-51v75h-13v-99h-59v99h-13v-73h-58v73h-8z" fill="#e9c8ff" opacity=".9"/>
+<path d="M204 256v-70h40v70m31 0v-95h48v95m37 0v-60h31v60" fill="#8f6bd4" opacity=".85"/>
+<g fill="#ffd978"><rect x="218" y="204" width="10" height="18" rx="4"/><rect x="234" y="204" width="10" height="18" rx="4"/><rect x="289" y="192" width="11" height="20" rx="5"/><rect x="309" y="192" width="11" height="20" rx="5"/><rect x="356" y="212" width="10" height="16" rx="4"/></g>
+<ellipse cx="256" cy="351" rx="208" ry="84" fill="url(#glow)" opacity=".8"/>
+<!-- open pages -->
+<path d="M58 337Q148 292 250 345Q256 349 262 345Q364 292 454 337L440 417Q349 379 260 426Q256 429 252 426Q163 379 72 417Z" fill="url(#gold)" stroke="#ffe59a" stroke-width="8"/>
+<path d="M75 343Q163 308 250 354L252 409Q161 367 82 399Z" fill="url(#page)"/>
+<path d="M437 343Q349 308 262 354L260 409Q351 367 430 399Z" fill="url(#page)"/>
+<path d="M256 351v75" stroke="#d7a84f" stroke-width="5"/>
+<!-- kids and fox -->
+<path d="M111 328Q111 245 184 232Q251 234 251 325Z" fill="#f0a04f"/>
+<circle cx="181" cy="275" r="48" fill="#f8bf8b"/>
+<path d="M137 268Q134 218 188 218Q223 225 228 254Q207 241 192 242Q172 242 154 263Z" fill="#55331f"/>
+<circle cx="164" cy="278" r="7" fill="#33233a"/><circle cx="197" cy="278" r="7" fill="#33233a"/>
+<path d="M167 298Q181 312 198 297" fill="none" stroke="#9e493f" stroke-width="5" stroke-linecap="round"/>
+<path d="M265 327Q270 247 343 239Q405 244 407 328Z" fill="#e56e9c"/>
+<circle cx="342" cy="279" r="47" fill="#f6bd91"/>
+<path d="M296 272Q286 223 347 221Q387 223 395 265Q368 244 341 247Q322 247 306 267Z" fill="#4a2a35"/>
+<circle cx="326" cy="282" r="7" fill="#33233a"/><circle cx="359" cy="282" r="7" fill="#33233a"/>
+<path d="M329 300Q343 314 359 300" fill="none" stroke="#9e493f" stroke-width="5" stroke-linecap="round"/>
+<path d="M224 333Q229 283 257 273Q281 281 290 333Z" fill="#f28b2f"/>
+<path d="M232 292 239 256 258 278 276 253 284 297Z" fill="#f28b2f"/>
+<path d="M241 296 244 276 255 290 267 275 273 298Z" fill="#fff0d9"/>
+<ellipse cx="257" cy="309" rx="25" ry="20" fill="#fff1dc"/>
+<circle cx="247" cy="307" r="3.8" fill="#472c2c"/><circle cx="267" cy="307" r="3.8" fill="#472c2c"/>
+<ellipse cx="257" cy="315" rx="5" ry="4" fill="#4b2e2e"/>
+<!-- book cover and star -->
+<path d="M51 392Q153 371 250 421Q256 425 262 421Q359 371 461 392L451 466Q353 443 260 480Q256 482 252 480Q159 443 61 466Z" fill="url(#blue)" stroke="url(#gold)" stroke-width="13"/>
+<path d="m256 424 13 26 29 4-21 20 5 29-26-14-26 14 5-29-21-20 29-4z" fill="url(#gold)" stroke="#fff1aa" stroke-width="3"/>
+<path d="M55 394Q157 374 250 424M262 424Q355 374 457 394" fill="none" stroke="#ffc94b" stroke-width="5"/>
+</svg>
