@@ -64,6 +64,9 @@ jobs:
           test "$APP_URL" = "https://cuentos.ingenieroai.pro"
           test -n "$SES_SOURCE_ARN"
           test -n "$SES_FROM_ADDRESS"
+          aws secretsmanager describe-secret --secret-id cuentos-magicos/production/turnstile >/dev/null
+          aws secretsmanager get-secret-value --secret-id cuentos-magicos/production/turnstile --query SecretString --output text |
+            jq -e '(.TURNSTILE_SECRET_KEY | type == "string" and length > 20 and startswith("REPLACE") == false) and (.TURNSTILE_SITE_KEY | type == "string" and startswith("0x4") and length > 10)' >/dev/null
 
       - name: Install infrastructure dependencies
         working-directory: cuentos-audit/infra/aws
