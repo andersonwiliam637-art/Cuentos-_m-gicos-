@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/neon/server';
 import { createStorySchema } from '@/lib/validation/story';
 import { generateStory } from '@/lib/ai/story';
 import { moderateChildInput, moderateChildOutput, moderateWithOpenAI } from '@/lib/safety/content';
 import { recordSafetyEvent } from '@/lib/safety/events';
-import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
+import { enforceUserRateLimit } from '@/lib/neon/rate-limit';
 
 export async function GET() {
   const supabase = await createClient();

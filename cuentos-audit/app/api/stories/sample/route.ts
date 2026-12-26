@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
-import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
+import { createClient } from '@/lib/neon/server';
+import { enforceUserRateLimit } from '@/lib/neon/rate-limit';
 import { moderateChildOutput } from '@/lib/safety/content';
 import { recordSafetyEvent } from '@/lib/safety/events';
 

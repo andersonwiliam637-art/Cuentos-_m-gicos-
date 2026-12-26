@@ -8,8 +8,8 @@ Incluye correcciones de seguridad estática, RPCs con permisos reforzados, rate 
 
 ## Requisitos
 
-- Node.js 20.11 o posterior.
-- Proyecto Supabase dedicado a staging y otro para producción.
+- Node.js 26.x (la versión indicada por el proyecto).
+- Proyecto Neon, con ramas aisladas para pruebas y producción.
 - Cuenta Recurrente verificada, tres productos de suscripción mensual configurados (Básico, Familiar Premium y Plus Familiar), llave de API y signing secret de webhook.
 - API key de OpenAI y límites de gasto configurados.
 - URL HTTPS pública.
@@ -26,14 +26,27 @@ npm run build
 
 Configura `.env.local` con valores reales; nunca commits secretos.
 
-## Supabase
+## Neon
 
-Proyecto Supabase identificado por el usuario: `uoiugltuadzfntzscihh` (`https://uoiugltuadzfntzscihh.supabase.co`). La URL no concede acceso administrativo y no confirma el estado de la base. Antes de migrar, ejecuta `supabase/PRODUCTION_PREFLIGHT.sql` en SQL Editor y revisa las tablas, RLS, políticas y RPCs. No ejecutes migraciones a ciegas sobre una base con datos.
+La aplicación activa utiliza **Neon Auth + Neon Data API + PostgreSQL en Neon**. La rama aislada de pruebas es la base de datos de Preview; no uses la rama de producción para ensayos.
 
-1. En un proyecto de **staging**, aplicar en orden `supabase/migrations/001_initial_schema.sql` a `009_monthly_plan_entitlements.sql`.
-2. Ejecutar pruebas de aislamiento entre dos usuarios y pruebas de cuota/rate limit.
-3. Verificar políticas RLS en tablas de cuentos, personajes, actividades, ilustraciones, perfiles y billing.
-4. Aplicar la misma secuencia a producción únicamente después de validar staging y hacer backup.
+Variables necesarias en el entorno correspondiente:
+
+- `NEON_AUTH_BASE_URL`: endpoint de autenticación Neon, solo servidor.
+- `NEON_DATA_API_URL`: endpoint privado/servidor de Neon Data API.
+- `NEXT_PUBLIC_NEON_DATA_API_URL`: endpoint público de Neon Data API, según la configuración de Neon.
+- `DATABASE_URL`: conexión PostgreSQL, exclusivamente servidor.
+- `NEXT_PUBLIC_APP_URL`: URL canónica de la aplicación.
+
+El navegador se comunica con Neon Auth mediante el endpoint same-origin `/api/auth/*`; no se deben exponer credenciales de PostgreSQL al cliente.
+
+### Archivo histórico de Supabase
+
+La carpeta `supabase/` se conserva únicamente como **archivo histórico de migraciones y referencia**. No forma parte de la conexión activa de la aplicación y sus scripts no deben ejecutarse contra Neon ni contra producción.
+
+El paquete oficial `@neon/neon-js/supabase` es el adaptador de compatibilidad de Neon para su Data API; no conecta con el servicio Supabase. Los adaptadores propios de la aplicación viven en `lib/neon/`.
+
+El esquema activo de Neon se mantiene en `neon/migrations/001_neon_schema.sql`. Antes de aplicar cambios, usar una rama de prueba, revisar el diff SQL y confirmar las políticas de acceso, cuotas, funciones RPC y almacenamiento. Nunca aplicar una migración a producción a ciegas.
 
 ## Recurrente
 

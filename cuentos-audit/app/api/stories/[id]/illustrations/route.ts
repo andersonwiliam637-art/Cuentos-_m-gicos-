@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/neon/server';
 import { generateIllustration, generateIllustrationPrompt } from '@/lib/ai/illustration';
 import { moderateChildInput, moderateWithOpenAI } from '@/lib/safety/content';
 import { recordSafetyEvent } from '@/lib/safety/events';
-import { enforceUserRateLimit } from '@/lib/supabase/rate-limit';
+import { enforceUserRateLimit } from '@/lib/neon/rate-limit';
 import { uploadStoryArt } from '@/lib/storage/story-art';
 
 const requestSchema = z.object({
