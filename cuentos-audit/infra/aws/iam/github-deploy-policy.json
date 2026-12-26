@@ -181,9 +181,7 @@
       "Effect": "Allow",
       "Action": [
         "ecs:DescribeClusters",
-        "ecs:DescribeServices",
-        "ecs:DescribeTaskDefinition",
-        "ecs:ListTasks"
+        "ecs:DescribeServices"
       ],
       "Resource": [
         "arn:aws:ecs:us-east-1:358122645390:cluster/cuentos-magicos-production",
@@ -212,6 +210,27 @@
       "Condition": {
         "StringEquals": {
           "iam:PassedToService": "ecs-tasks.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "DescribeOnlyTaskDefinitionMetadata",
+      "Effect": "Allow",
+      "Action": [
+        "ecs:DescribeTaskDefinition"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ListOnlyTasksInCuentosProductionCluster",
+      "Effect": "Allow",
+      "Action": [
+        "ecs:ListTasks"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnEquals": {
+          "ecs:cluster": "arn:aws:ecs:us-east-1:358122645390:cluster/cuentos-magicos-production"
         }
       }
     }
